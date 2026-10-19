@@ -1,0 +1,63 @@
+# Clip
+
+Historique du presse-papiers dans la barre des menus de macOS. Clip garde les derniers textes, images et fichiers copiés, et recolle l'un d'eux d'un clic dans l'app où tu étais.
+
+## Prérequis
+
+- macOS 14 Sonoma ou plus récent.
+- Xcode, avec ton certificat Apple Development (équipe `YOUR_TEAM_ID`).
+- XcodeGen : `brew install xcodegen`.
+
+## Installer ou mettre à jour
+
+Dans le dossier du projet :
+
+```sh
+make install
+```
+
+La commande compile Clip en Release, remplace `/Applications/Clip.app`, puis relance Clip. Si une version de Clip tourne, elle est d'abord arrêtée.
+
+## Premier lancement
+
+L'icône de Clip apparaît dans la barre des menus. Clip n'a pas d'icône dans le Dock.
+
+1. Ouvre le menu de Clip. Si un bandeau orange demande l'autorisation de **coller**, clique sur « Ouvrir les réglages », puis active Clip dans Réglages Système > Confidentialité et sécurité > Accessibilité. Sans elle, un clic copie l'élément sans le coller : tu fais ⌘V toi-même.
+2. Si un bandeau demande l'autorisation de **lire le presse-papiers** (macOS 15.4 et plus), clique sur « Ouvrir les réglages », puis choisis « Toujours autoriser » pour Clip. Sans elle, l'historique reste vide.
+3. Au premier collage d'un fichier rangé dans Documents, Bureau ou Téléchargements, macOS demande l'accès à ce dossier. Accepte, sinon le fichier n'est pas collé.
+
+## Utilisation
+
+- **Ouvrir ou fermer** : clic sur l'icône. Le menu se ferme aussi quand une autre app passe au premier plan.
+- **Coller** : clic sur un élément. Le texte est collé sans mise en forme. L'élément remonte en tête.
+- **Chercher** : tape directement, le champ de recherche apparaît. La recherche ignore la casse et les accents, et porte sur les textes et les noms de fichiers. Échap vide la recherche, un second Échap ferme le menu.
+- **Supprimer un élément** : survole-le, puis ⌘⌫. S'il est encore dans le presse-papiers, il en est retiré aussi.
+- **Tout effacer** : premier clic, le bouton affiche « Confirmer ? » pendant 3 secondes. Second clic : l'historique, ses fichiers sur le disque et le presse-papiers sont vidés.
+- **Réglages** (engrenage) : nombre d'éléments gardés (5 à 100, 20 par défaut), lancement au démarrage, et « Quitter Clip ».
+
+Chaque ligne montre l'icône de l'app d'où vient la copie. Un texte qui n'est qu'un code couleur (`#RGB`, `#RGBA`, `#RRGGBB` ou `#RRGGBBAA`) affiche une pastille de cette couleur.
+
+## Données
+
+Tout est dans `~/Library/Application Support/com.example.Clip/` :
+
+- `history.json` : la liste, avec les textes et les chemins des fichiers.
+- `data/` : les images et les autres contenus, un dossier par élément.
+
+Pour un fichier copié, Clip garde seulement son chemin. Si le fichier est déplacé ou supprimé, le coller ne donne plus rien. Clip n'envoie rien sur le réseau et n'écrit aucun contenu copié dans les journaux.
+
+## Désinstaller
+
+1. Dans le menu de Clip, désactive « Lancer au démarrage », puis clique sur « Quitter Clip ».
+2. Supprime `/Applications/Clip.app` et le dossier `~/Library/Application Support/com.example.Clip/`.
+3. Retire Clip de Réglages Système > Confidentialité et sécurité > Accessibilité.
+
+## Développement
+
+- `make app` : compile en Release dans `build/`. Le build échoue au moindre warning.
+- `make test` : lance tous les tests. `make test ONLY=nomDuTest` lance un test de `HistoryTests`, `ONLY=Suite/nomDuTest` un test d'une autre suite. Sépare plusieurs tests par des virgules.
+- Le projet Xcode est généré depuis `project.yml` par XcodeGen, à chaque `make`.
+
+## Licences
+
+Icônes [Phosphor](https://phosphoricons.com) (MIT) et police DM Sans (SIL OFL 1.1). Les textes des licences sont dans `Licenses/`.
