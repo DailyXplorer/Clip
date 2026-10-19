@@ -58,6 +58,8 @@ final class ClipApp: NSObject, NSApplicationDelegate {
             image.isTemplate = true
             item.button?.image = image
         }
+        item.button?.setAccessibilityLabel("Clip")
+        item.button?.toolTip = "Clip"
         item.button?.target = self
         item.button?.action = #selector(togglePanel)
         statusItem = item
