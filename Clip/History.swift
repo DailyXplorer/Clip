@@ -220,7 +220,7 @@ final class History {
         }
     }
 
-    /// Creates the directory if needed and keeps it out of Time Machine, so « Tout effacer » leaves no copy in a backup.
+    /// Creates the directory if needed and keeps it out of Time Machine, so clear all leaves no copy in a backup.
     /// The flag is on the folder itself: `removeAll` deletes it, so every creation sets it again.
     private func prepareDirectory() throws {
         try files.createDirectory(at: directory, withIntermediateDirectories: true)

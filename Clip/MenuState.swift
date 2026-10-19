@@ -20,7 +20,7 @@ final class MenuState {
     /// The list's visible part, measured like `pointer`. Rows scrolled or pushed out of it are never hovered.
     var viewport: Range<CGFloat> = 0..<0
     var showsSettings = false
-    /// « Tout effacer » was tapped once and waits for the second tap.
+    /// Clear all was tapped once and waits for the second tap.
     private(set) var confirmsClear = false
     /// Bumped on each opening, so the hidden search field takes the keyboard again and the list starts at the top.
     private(set) var openings = 0
@@ -59,7 +59,7 @@ final class MenuState {
 
     func didOpen() { openings += 1 }
 
-    /// The first tap arms « Tout effacer » for 3 seconds. Returns true for a second tap within that time.
+    /// The first tap arms clear all for 3 seconds. Returns true for a second tap within that time.
     func tapClear() -> Bool {
         if confirmsClear {
             disarmClear()

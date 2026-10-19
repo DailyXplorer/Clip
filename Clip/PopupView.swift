@@ -19,12 +19,12 @@ struct PopupView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !permissions.canRead {
-                Banner(text: "Autorise Clip à lire le presse-papiers, sinon l'historique reste vide.", action: "Ouvrir les réglages") {
+                Banner(text: "Allow Clip to read the clipboard, or the history stays empty.", action: "Open Settings") {
                     permissions.requestRead()
                 }
             }
             if !permissions.canPaste {
-                Banner(text: "Autorise Clip à coller pour toi. En attendant, un clic copie sans coller.", action: "Ouvrir les réglages") {
+                Banner(text: "Allow Clip to paste for you. Until then, a click copies without pasting.", action: "Open Settings") {
                     permissions.requestPaste()
                 }
             }
@@ -32,9 +32,9 @@ struct PopupView: View {
             search
 
             if history.items.isEmpty {
-                placeholder("Rien de copié pour l'instant")
+                placeholder("Nothing copied yet")
             } else if menu.visibleItems.isEmpty {
-                placeholder("Aucun résultat")
+                placeholder("No results")
             } else {
                 list
             }
@@ -60,7 +60,7 @@ struct PopupView: View {
                 TextField("", text: $menu.query)
                     .textFieldStyle(.plain)
                     .focused($searchFocused)
-                    .accessibilityLabel("Rechercher")
+                    .accessibilityLabel("Search")
             }
             .padding(.horizontal, 14)
             .frame(height: 36)
@@ -116,17 +116,23 @@ struct PopupView: View {
 
     private var footer: some View {
         HStack(spacing: 4) {
+            let clearLabel = menu.confirmsClear ? "Click again to clear all" : "Clear all"
             Button { if menu.tapClear() { onClear() } } label: {
-                Label { Text(menu.confirmsClear ? "Confirmer ?" : "Tout effacer") } icon: { Icon(name: .trash) }
+                Icon(name: .trash, size: 15)
             }
-            .buttonStyle(HoverStyle())
-            .foregroundStyle(menu.confirmsClear ? Color.red : Color.primary)
+            .accessibilityLabel(clearLabel)
+            .help(clearLabel)
+            .buttonStyle(HoverStyle(square: true))
+            .foregroundStyle(menu.confirmsClear ? Color(nsColor: .systemRed) : Color.primary)
             .disabled(history.items.isEmpty)
+
+            Spacer()
 
             Button { menu.showsSettings.toggle() } label: {
                 Icon(name: .gearSix, size: 15)
             }
-            .accessibilityLabel("Réglages")
+            .accessibilityLabel("Settings")
+            .help("Settings")
             .buttonStyle(HoverStyle(square: true, active: menu.showsSettings))
         }
         .padding(6)
@@ -135,23 +141,25 @@ struct PopupView: View {
     private var settings: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 2) {
-                Text("Éléments gardés")
+                Text("Items kept")
                 Spacer()
                 Button { setLimit(history.limit - 5) } label: { Icon(name: .minus, size: 12) }
-                    .accessibilityLabel("Moins")
+                    .accessibilityLabel("Fewer")
+                    .help("Fewer")
                     .buttonStyle(HoverStyle(square: true))
                     .disabled(history.limit <= History.limitRange.lowerBound)
                 Text("\(history.limit)")
                     .monospacedDigit()
                     .frame(width: 30)
                 Button { setLimit(history.limit + 5) } label: { Icon(name: .plus, size: 12) }
-                    .accessibilityLabel("Plus")
+                    .accessibilityLabel("More")
+                    .help("More")
                     .buttonStyle(HoverStyle(square: true))
                     .disabled(history.limit >= History.limitRange.upperBound)
             }
             .padding(.leading, 8)
 
-            Toggle("Lancer au démarrage", isOn: Binding(get: { launch.isOn }, set: { launch.set($0) }))
+            Toggle("Launch at login", isOn: Binding(get: { launch.isOn }, set: { launch.set($0) }))
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .padding(.horizontal, 8)
@@ -160,13 +168,15 @@ struct PopupView: View {
             if let failure = launch.failure {
                 hint(failure)
             } else if launch.status == .requiresApproval {
-                hint("Autorise Clip dans Réglages Système > Général > Ouverture.")
+                hint("Allow Clip in System Settings > General > Login Items.")
             }
 
             Button { NSApp.terminate(nil) } label: {
-                Label { Text("Quitter Clip") } icon: { Icon(name: .power) }
+                Icon(name: .power, size: 15)
             }
-            .buttonStyle(HoverStyle())
+            .accessibilityLabel("Quit Clip")
+            .help("Quit Clip")
+            .buttonStyle(HoverStyle(square: true))
         }
         .padding(6)
     }
@@ -274,7 +284,7 @@ struct ItemRow: View {
             }
             let line = Self.oneLine(text)
             if line.isEmpty {
-                Text("Espaces").foregroundStyle(.secondary)
+                Text("Spaces").foregroundStyle(.secondary)
             } else {
                 Text(line).lineLimit(1).truncationMode(.tail)
             }

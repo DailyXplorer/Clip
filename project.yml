@@ -27,7 +27,7 @@ targets:
         CFBundleVersion: "1"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
-        NSHumanReadableCopyright: Icônes Phosphor (MIT), police DM Sans (OFL)
+        NSHumanReadableCopyright: Phosphor icons (MIT), DM Sans font (OFL)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.Clip
