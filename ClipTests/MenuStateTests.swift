@@ -118,14 +118,14 @@ import Testing
         let (history, dir) = makeHistory()
         defer { try? FileManager.default.removeItem(at: dir) }
         history.add(.text("Crème brûlée"), sourceApp: nil)
-        history.add(.files([URL(fileURLWithPath: "/tmp/Rapport final.pdf")]), sourceApp: nil)
+        history.add(.files([URL(fileURLWithPath: "/tmp/Final report.pdf")]), sourceApp: nil)
         history.add(image, sourceApp: nil)
         let menu = MenuState(history: history)
 
         menu.query = "creme BRULEE"
         #expect(menu.visibleItems.map(\.content) == [.text("Crème brûlée")])
-        menu.query = "rapport"
-        #expect(menu.visibleItems.map(\.content) == [.files([URL(fileURLWithPath: "/tmp/Rapport final.pdf")])])
+        menu.query = "report"
+        #expect(menu.visibleItems.map(\.content) == [.files([URL(fileURLWithPath: "/tmp/Final report.pdf")])])
         menu.query = " "
         #expect(menu.visibleItems.count == 3)
     }

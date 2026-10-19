@@ -1,66 +1,66 @@
 # Clip
 
-Historique du presse-papiers dans la barre des menus de macOS. Clip garde les derniers textes, images et fichiers copiés, et recolle l'un d'eux d'un clic dans l'app où tu étais.
+Clipboard history in the macOS menu bar. Clip keeps the latest texts, images and files you copied, and pastes any of them back into the app you were in with one click.
 
-## Prérequis
+## Requirements
 
-- macOS 14 Sonoma ou plus récent.
-- Xcode, avec ton certificat Apple Development (équipe `YOUR_TEAM_ID`).
-- XcodeGen : `brew install xcodegen`.
+- macOS 14 Sonoma or later.
+- Xcode, with your Apple Development certificate (team `YOUR_TEAM_ID`).
+- XcodeGen: `brew install xcodegen`.
 
-## Installer ou mettre à jour
+## Install or update
 
-Dans le dossier du projet :
+In the project folder:
 
 ```sh
 make install
 ```
 
-La commande compile Clip en Release, remplace `/Applications/Clip.app`, puis relance Clip. Si une version de Clip tourne, elle est d'abord arrêtée.
+This builds Clip in Release, replaces `/Applications/Clip.app`, then relaunches Clip. If Clip is running, it is quit first.
 
-## Premier lancement
+## First launch
 
-L'icône de Clip apparaît dans la barre des menus. Clip n'a pas d'icône dans le Dock.
+The Clip icon appears in the menu bar. Clip has no Dock icon.
 
-1. Ouvre le menu de Clip. Si un bandeau orange demande l'autorisation de **coller**, clique sur « Open Settings », puis active Clip dans Réglages Système > Confidentialité et sécurité > Accessibilité. Sans elle, un clic copie l'élément sans le coller : tu fais ⌘V toi-même.
-2. Si un bandeau demande l'autorisation de **lire le presse-papiers** (macOS 15.4 et plus), clique sur « Open Settings », puis choisis « Toujours autoriser » pour Clip. Sans elle, l'historique reste vide.
-3. Au premier collage d'un fichier rangé dans Documents, Bureau ou Téléchargements, macOS demande l'accès à ce dossier. Accepte, sinon le fichier n'est pas collé.
+1. Open the Clip menu. If an orange banner asks for permission to **paste**, click "Open Settings", then turn on Clip in System Settings > Privacy & Security > Accessibility. Without it, a click copies the item without pasting it: you press ⌘V yourself.
+2. If a banner asks for permission to **read the clipboard** (macOS 15.4 and later), click "Open Settings", then choose "Always Allow" for Clip. Without it, the history stays empty.
+3. The first time you paste a file stored in Documents, Desktop or Downloads, macOS asks for access to that folder. Accept, or the file is not pasted.
 
-## Utilisation
+## Usage
 
-- **Ouvrir ou fermer** : clic sur l'icône. Le menu se ferme aussi quand une autre app passe au premier plan.
-- **Coller** : clic sur un élément. Le texte est collé sans mise en forme. L'élément remonte en tête.
-- **Chercher** : tape directement, le champ de recherche apparaît. La recherche ignore la casse et les accents, et porte sur les textes et les noms de fichiers. Échap vide la recherche, un second Échap ferme le menu.
-- **Supprimer un élément** : survole-le, puis ⌘⌫. S'il est encore dans le presse-papiers, il en est retiré aussi.
-- **Tout effacer** (corbeille, « Clear all ») : premier clic, la corbeille passe au rouge pendant 3 secondes (« Click again to clear all »). Second clic : l'historique, ses fichiers sur le disque et le presse-papiers sont vidés.
-- **Réglages** (engrenage, « Settings ») : nombre d'éléments gardés (« Items kept », 5 à 100, 20 par défaut), « Launch at login », et « Quit Clip » (bouton marche/arrêt).
+- **Open or close**: click the icon. The menu also closes when another app comes to the front.
+- **Paste**: click an item. Text is pasted without formatting. The item moves to the top.
+- **Search**: just type, and the search field appears. Search ignores case and accents, and covers texts and file names. Esc clears the search, a second Esc closes the menu.
+- **Delete an item**: hover over it, then press ⌘⌫. If it is still on the clipboard, it is removed from there too.
+- **Clear all** (trash can, "Clear all"): on the first click, the trash can turns red for 3 seconds ("Click again to clear all"). Second click: the history, its files on disk and the clipboard are emptied.
+- **Settings** (gear, "Settings"): number of items kept ("Items kept", 5 to 100, 20 by default), "Launch at login", and "Quit Clip" (power button).
 
-Chaque ligne montre l'icône de l'app d'où vient la copie. Un texte qui n'est qu'un code couleur (`#RGB`, `#RGBA`, `#RRGGBB` ou `#RRGGBBAA`) affiche une pastille de cette couleur.
+Each row shows the icon of the app the copy came from. A text that is only a color code (`#RGB`, `#RGBA`, `#RRGGBB` or `#RRGGBBAA`) shows a swatch of that color.
 
-## Données
+## Data
 
-Tout est dans `~/Library/Application Support/com.example.Clip/` :
+Everything lives in `~/Library/Application Support/com.example.Clip/`:
 
-- `history.json` : la liste, avec les textes et les chemins des fichiers.
-- `data/` : les images et les autres contenus, un dossier par élément.
-- `unreadable-<date>/`, seulement si `history.json` n'a pas pu être lu en entier (fichier abîmé, ou écrit par une version plus récente) : Clip y range l'ancien fichier et les contenus qu'il était seul à lister, sans jamais les effacer. Il garde les éléments qu'il a pu lire. « Clear all » supprime aussi ce dossier.
+- `history.json`: the list, with the texts and the file paths.
+- `data/`: images and other contents, one folder per item.
+- `unreadable-<date>/`, only if `history.json` could not be read in full (damaged file, or written by a newer version): Clip moves the old file there, along with the contents only it listed, and never deletes them. It keeps the items it could read. "Clear all" deletes this folder too.
 
-Ce dossier est exclu des sauvegardes Time Machine faites depuis que Clip pose cette exclusion : elles ne contiennent pas l'historique, et une restauration depuis l'une d'elles ne le ramène pas. Les sauvegardes faites avant gardent l'historique de cette époque, même après « Clear all ».
+This folder is excluded from Time Machine backups made since Clip started setting this exclusion: they do not contain the history, and restoring from one of them does not bring it back. Backups made before that keep the history from that time, even after "Clear all".
 
-Pour un fichier copié, Clip garde seulement son chemin. Si le fichier est déplacé ou supprimé, le coller ne donne plus rien. Clip n'envoie rien sur le réseau et n'écrit aucun contenu copié dans les journaux.
+For a copied file, Clip keeps only its path. If the file is moved or deleted, pasting it gives nothing. Clip sends nothing over the network and writes no copied content to the logs.
 
-## Désinstaller
+## Uninstall
 
-1. Dans le menu de Clip, désactive « Launch at login », puis clique sur « Quit Clip » (bouton marche/arrêt, dans les réglages).
-2. Supprime `/Applications/Clip.app` et le dossier `~/Library/Application Support/com.example.Clip/`.
-3. Retire Clip de Réglages Système > Confidentialité et sécurité > Accessibilité.
+1. In the Clip menu, turn off "Launch at login", then click "Quit Clip" (power button, in the settings).
+2. Delete `/Applications/Clip.app` and the folder `~/Library/Application Support/com.example.Clip/`.
+3. Remove Clip from System Settings > Privacy & Security > Accessibility.
 
-## Développement
+## Development
 
-- `make app` : compile en Release dans `build/`. Le build échoue au moindre warning.
-- `make test` : lance tous les tests. `make test ONLY=nomDuTest` lance un test de `HistoryTests`, `ONLY=Suite/nomDuTest` un test d'une autre suite. Sépare plusieurs tests par des virgules.
-- Le projet Xcode est généré depuis `project.yml` par XcodeGen, à chaque `make`.
+- `make app`: builds in Release into `build/`. The build fails on any warning.
+- `make test`: runs all tests. `make test ONLY=testName` runs a test from `HistoryTests`, `ONLY=Suite/testName` a test from another suite. Separate several tests with commas.
+- The Xcode project is generated from `project.yml` by XcodeGen on every `make`.
 
-## Licences
+## Licenses
 
-Icônes [Phosphor](https://phosphoricons.com) (MIT) et police DM Sans (SIL OFL 1.1). Les textes des licences sont dans `Licenses/`.
+[Phosphor](https://phosphoricons.com) icons (MIT) and the DM Sans font (SIL OFL 1.1). The license texts are in `Licenses/`.
