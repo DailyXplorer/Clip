@@ -62,6 +62,11 @@ final class History {
     init(directory: URL, limit: Int) {
         self.directory = directory
         self.limit = Self.clamp(limit)
+        do {
+            try prepareDirectory()
+        } catch {
+            log.error("prepareDirectory failed: \(error.localizedDescription)")
+        }
         switch load() {
         case .absent:
             reconcile()
@@ -206,7 +211,7 @@ final class History {
     private func save() -> Bool {
         guard savesIndex else { return false }
         do {
-            try files.createDirectory(at: directory, withIntermediateDirectories: true)
+            try prepareDirectory()
             try JSONEncoder().encode(IndexFile(items: items)).write(to: indexURL, options: .atomic)
             return true
         } catch {
@@ -215,10 +220,21 @@ final class History {
         }
     }
 
+    /// Creates the directory if needed and keeps it out of Time Machine, so « Tout effacer » leaves no copy in a backup.
+    /// The flag is on the folder itself: `removeAll` deletes it, so every creation sets it again.
+    private func prepareDirectory() throws {
+        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var directory = directory
+        try directory.setResourceValues(values)
+    }
+
     /// Writes into a temporary folder, then renames it, so a data folder is either complete or absent.
     private func write(_ representations: Representations, for id: UUID) -> Bool {
         let temporary = dataURL.appending(path: "\(id.uuidString).tmp")
         do {
+            try prepareDirectory()
             try files.createDirectory(at: temporary, withIntermediateDirectories: true)
             for (item, list) in representations.enumerated() {
                 for (index, representation) in list.enumerated() {

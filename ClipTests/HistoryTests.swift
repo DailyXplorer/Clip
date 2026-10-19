@@ -26,6 +26,12 @@ import Foundation
         return names.first { $0.hasPrefix("unreadable-") }.map { directory.appending(path: $0) }
     }
 
+    private func isExcludedFromBackup(_ url: URL) -> Bool {
+        // A fresh URL, since a URL caches the resource values it has read.
+        let fresh = URL(filePath: url.path(percentEncoded: false))
+        return (try? fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup == true
+    }
+
     @Test func addsTextAndPersistsAcrossInstances() {
         let dir = makeDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -415,6 +421,22 @@ import Foundation
         #expect(exists(aside.appending(path: "data").appending(path: unknown.uuidString)))
         #expect(!exists(dataFolder(dir, unknown)))
         #expect(History(directory: dir, limit: 100).items.map(\.id) == kept.map(\.id))
+    }
+
+    @Test func directoryIsExcludedFromBackups() throws {
+        let dir = makeDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        // A folder left by a version that didn't exclude it.
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let history = History(directory: dir, limit: 100)
+        #expect(isExcludedFromBackup(dir))
+
+        history.add(.text("a"), sourceApp: nil)
+        history.removeAll()
+        #expect(!exists(dir))
+        history.add(.data([[Representation(type: "public.png", data: Data([1]))]]), sourceApp: nil)
+        #expect(isExcludedFromBackup(dir))
     }
 
     @Test func initPrunesToGivenLimit() throws {

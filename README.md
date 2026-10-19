@@ -44,6 +44,8 @@ Tout est dans `~/Library/Application Support/com.example.Clip/` :
 - `history.json` : la liste, avec les textes et les chemins des fichiers.
 - `data/` : les images et les autres contenus, un dossier par élément.
 
+Ce dossier est exclu des sauvegardes Time Machine : après « Tout effacer », aucune copie ne reste dans une sauvegarde. En contrepartie, une restauration Time Machine ne ramène pas l'historique.
+
 Pour un fichier copié, Clip garde seulement son chemin. Si le fichier est déplacé ou supprimé, le coller ne donne plus rien. Clip n'envoie rien sur le réseau et n'écrit aucun contenu copié dans les journaux.
 
 ## Désinstaller
