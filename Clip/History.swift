@@ -39,6 +39,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
 /// Disk invariants: `data/` holds exactly one folder per `.data` item, named after its id, and nothing else.
 /// Writes create the folder before `history.json` lists it; deletions unlist before removing the folder.
 /// `init` reconciles whatever a crash left behind, so every launch starts from that invariant.
+/// A `history.json` that can't be read in full is never overwritten or swept: it moves to `unreadable-<time>/`
+/// with the data folders it alone lists, and Clip goes on with the items it could decode.
 @MainActor
 @Observable
 final class History {
@@ -51,16 +53,25 @@ final class History {
 
     private var indexURL: URL { directory.appending(path: "history.json") }
     private var dataURL: URL { directory.appending(path: "data") }
+    private static let asidePrefix = "unreadable-"
+    /// False while an unreadable `history.json` is still in place: saving would overwrite it.
+    private var savesIndex = true
     private let files = FileManager.default
     private let log = Logger(subsystem: "com.example.Clip", category: "History")
 
     init(directory: URL, limit: Int) {
         self.directory = directory
         self.limit = Self.clamp(limit)
-        if let json = try? Data(contentsOf: indexURL) {
-            items = (try? JSONDecoder().decode([Item].self, from: json)) ?? []
+        switch load() {
+        case .absent:
+            reconcile()
+        case .complete(let items):
+            self.items = items
+            reconcile()
+        case .partial(let items):
+            self.items = items
+            if setAside() { reconcile() } else { savesIndex = false }
         }
-        reconcile()
     }
 
     /// Lowering the limit deletes the oldest items beyond it, files included.
@@ -114,6 +125,7 @@ final class History {
             return
         }
         items = []
+        savesIndex = true
         try? files.removeItem(at: directory)
     }
 
@@ -192,9 +204,10 @@ final class History {
 
     @discardableResult
     private func save() -> Bool {
+        guard savesIndex else { return false }
         do {
             try files.createDirectory(at: directory, withIntermediateDirectories: true)
-            try JSONEncoder().encode(items).write(to: indexURL, options: .atomic)
+            try JSONEncoder().encode(IndexFile(items: items)).write(to: indexURL, options: .atomic)
             return true
         } catch {
             log.error("save failed: \(error.localizedDescription)")
@@ -242,8 +255,47 @@ final class History {
         for name in folders where !expected.contains(name) {
             try? files.removeItem(at: dataURL.appending(path: name))
         }
-        let stray = ((try? files.contentsOfDirectory(atPath: directory.path)) ?? []).filter { $0 != "history.json" && $0 != "data" }
+        let stray = ((try? files.contentsOfDirectory(atPath: directory.path)) ?? [])
+            .filter { $0 != "history.json" && $0 != "data" && !$0.hasPrefix(Self.asidePrefix) }
         for name in stray { try? files.removeItem(at: directory.appending(path: name)) }
+    }
+
+    /// What `history.json` holds, as far as this version can tell.
+    private enum Loaded {
+        case absent
+        case complete([Item])
+        /// Unreadable, from a newer version, or with items this version can't decode. These are the ones it could.
+        case partial([Item])
+    }
+
+    private func load() -> Loaded {
+        guard files.fileExists(atPath: indexURL.path) else { return .absent }
+        guard let json = try? Data(contentsOf: indexURL),
+              let index = try? JSONDecoder().decode(LossyIndex.self, from: json)
+        else { return .partial([]) }
+        let decoded = index.items.compactMap { $0 }
+        return index.version <= IndexFile.version && decoded.count == index.items.count ? .complete(decoded) : .partial(decoded)
+    }
+
+    /// Moves the data folders `items` doesn't list into `unreadable-<time>/`, copies `history.json` there, then saves `items`
+    /// over it. Each step leaves the original index in place until the last, so a failure loses nothing.
+    private func setAside() -> Bool {
+        let aside = directory.appending(path: "\(Self.asidePrefix)\(Int(Date.now.timeIntervalSince1970))")
+        let listed = Set(items.map(\.id.uuidString))
+        do {
+            try files.createDirectory(at: aside.appending(path: "data"), withIntermediateDirectories: true)
+            if files.fileExists(atPath: dataURL.path) {
+                for name in try files.contentsOfDirectory(atPath: dataURL.path) where !listed.contains(name) {
+                    try files.moveItem(at: dataURL.appending(path: name), to: aside.appending(path: "data").appending(path: name))
+                }
+            }
+            try files.copyItem(at: indexURL, to: aside.appending(path: "history.json"))
+        } catch {
+            log.error("unreadable history.json left in place: \(error.localizedDescription)")
+            return false
+        }
+        log.error("unreadable history.json set aside in \(aside.lastPathComponent), \(self.items.count) items recovered")
+        return save()
     }
 
     private static func clamp(_ limit: Int) -> Int {
@@ -253,6 +305,37 @@ final class History {
     private static func isData(_ item: Item) -> Bool {
         if case .data = item.content { return true }
         return false
+    }
+}
+
+/// `history.json` from version 1 on. Version 0 was the bare array of items.
+private struct IndexFile: Encodable {
+    static let version = 1
+    var version = IndexFile.version
+    let items: [Item]
+}
+
+/// Either version, each item decoded on its own: one this version can't read leaves a nil, not an empty history.
+private struct LossyIndex: Decodable {
+    let version: Int
+    let items: [Item?]
+
+    private enum CodingKeys: String, CodingKey { case version, items }
+
+    private struct Entry: Decodable {
+        let item: Item?
+        init(from decoder: any Decoder) throws { item = try? Item(from: decoder) }
+    }
+
+    init(from decoder: any Decoder) throws {
+        if let entries = try? decoder.singleValueContainer().decode([Entry].self) {
+            version = 0
+            items = entries.map(\.item)
+            return
+        }
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        version = try container.decode(Int.self, forKey: .version)
+        items = try container.decode([Entry].self, forKey: .items).map(\.item)
     }
 }
 

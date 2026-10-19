@@ -20,6 +20,12 @@ import Foundation
         return (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
     }
 
+    /// The folder where `History` put an index it could not read, nil if there is none.
+    private func setAside(_ directory: URL) -> URL? {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))) ?? []
+        return names.first { $0.hasPrefix("unreadable-") }.map { directory.appending(path: $0) }
+    }
+
     @Test func addsTextAndPersistsAcrossInstances() {
         let dir = makeDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -358,19 +364,57 @@ import Foundation
         #expect(reopenedAgain.items.map(\.content) == [.text("keep")])
     }
 
-    @Test func corruptIndexYieldsEmptyHistory() throws {
+    @Test func unreadableIndexIsSetAsideNotOverwritten() throws {
         let dir = makeDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
 
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try Data("not json".utf8).write(to: dir.appending(path: "history.json"))
-        let orphanFolder = dataFolder(dir, UUID())
-        try FileManager.default.createDirectory(at: orphanFolder, withIntermediateDirectories: true)
+        let id = UUID()
+        try FileManager.default.createDirectory(at: dataFolder(dir, id), withIntermediateDirectories: true)
+        try Data([1, 2]).write(to: dataFolder(dir, id).appending(path: "0_0_public.png"))
 
         let history = History(directory: dir, limit: 100)
-
         #expect(history.items.isEmpty)
-        #expect(!exists(orphanFolder))
+        history.add(.text("new"), sourceApp: nil)
+
+        let aside = try #require(setAside(dir))
+        #expect(try Data(contentsOf: aside.appending(path: "history.json")) == Data("not json".utf8))
+        let image = aside.appending(path: "data").appending(path: id.uuidString).appending(path: "0_0_public.png")
+        #expect(try Data(contentsOf: image) == Data([1, 2]))
+        let reopened = History(directory: dir, limit: 100)
+        #expect(reopened.items.map(\.content) == [.text("new")])
+        #expect(setAside(dir) == aside)
+    }
+
+    @Test func legacyIndexWithAnUnknownItemKeepsTheOthers() throws {
+        let dir = makeDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let blob: Representations = [[Representation(type: "public.png", data: Data([1]))]]
+        let first = History(directory: dir, limit: 100)
+        first.add(.text("a"), sourceApp: nil)
+        first.add(.data(blob), sourceApp: nil)
+        let kept = first.items
+
+        // An item this version can't decode, with its data folder, in the version 0 layout: a bare array.
+        let unknown = UUID()
+        try FileManager.default.createDirectory(at: dataFolder(dir, unknown), withIntermediateDirectories: true)
+        try Data([7]).write(to: dataFolder(dir, unknown).appending(path: "0_0_public.png"))
+        var array = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(kept)) as? [Any])
+        array.insert(["id": unknown.uuidString, "content": ["pinned": [String: Int]()], "copiedAt": 0], at: 1)
+        try JSONSerialization.data(withJSONObject: array).write(to: dir.appending(path: "history.json"))
+
+        let reopened = History(directory: dir, limit: 100)
+
+        #expect(reopened.items.map(\.id) == kept.map(\.id))
+        #expect(reopened.items.map(\.content) == kept.map(\.content))
+        #expect(reopened.representations(of: kept[0]) == blob)
+        let aside = try #require(setAside(dir))
+        #expect(exists(aside.appending(path: "history.json")))
+        #expect(exists(aside.appending(path: "data").appending(path: unknown.uuidString)))
+        #expect(!exists(dataFolder(dir, unknown)))
+        #expect(History(directory: dir, limit: 100).items.map(\.id) == kept.map(\.id))
     }
 
     @Test func initPrunesToGivenLimit() throws {
