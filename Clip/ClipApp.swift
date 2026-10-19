@@ -41,7 +41,8 @@ final class ClipApp: NSObject, NSApplicationDelegate {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let keyCode = Int(event.keyCode)
             let flags = event.modifierFlags
-            let handled = MainActor.assumeIsolated { self?.handleKey(keyCode, flags) ?? false }
+            let isRepeat = event.isARepeat
+            let handled = MainActor.assumeIsolated { self?.handleKey(keyCode, flags, isRepeat: isRepeat) ?? false }
             return handled ? nil : event
         }
 
@@ -91,6 +92,7 @@ extension ClipApp {
     private func delete(_ id: UUID) {
         guard let item = history.items.first(where: { $0.id == id }) else { return }
         history.remove(id)
+        Thumbnails.keep(only: Set(history.items.map(\.id)))
         if pasteboard.holds(item.content) { pasteboard.clear() }
     }
 
@@ -102,14 +104,15 @@ extension ClipApp {
     }
 
     /// Keys the menu handles before the search field sees them. Everything else is typing.
-    private func handleKey(_ keyCode: Int, _ flags: NSEvent.ModifierFlags) -> Bool {
+    /// A held ⌘⌫ deletes once: each repeat would take the next row, which slides under the still pointer.
+    private func handleKey(_ keyCode: Int, _ flags: NSEvent.ModifierFlags, isRepeat: Bool) -> Bool {
         guard let panel, panel.isKeyWindow else { return false }
         switch keyCode {
         case kVK_Escape:
             if menu.query.isEmpty { panel.close() } else { menu.query = "" }
             return true
         case kVK_Delete where flags.contains(.command):
-            if let id = menu.hovered { delete(id) }
+            if !isRepeat, let id = menu.hovered { delete(id) }
             return true
         default:
             return false
@@ -142,7 +145,8 @@ final class LaunchAtLogin {
 /// A floating panel that takes the keyboard without activating Clip, so the app the user was in stays frontmost.
 final class Panel: NSPanel {
     var onClose: (() -> Void)?
-    private var top: CGFloat = 0
+    /// The top edge in screen coordinates, set once shown. It can be negative on a display below the main one.
+    private var top: CGFloat?
 
     init(content: some View) {
         super.init(
@@ -194,7 +198,7 @@ final class Panel: NSPanel {
     /// Keeps the top edge under the menu bar icon while SwiftUI grows or shrinks the content.
     override func setFrame(_ frameRect: NSRect, display flag: Bool) {
         var frame = frameRect
-        if top > 0 { frame.origin.y = top - frame.height }
+        if let top { frame.origin.y = top - frame.height }
         super.setFrame(frame, display: flag)
     }
 
@@ -204,7 +208,8 @@ final class Panel: NSPanel {
         contentView?.layoutSubtreeIfNeeded()
         let size = contentView?.fittingSize ?? frame.size
         let visible = screen.visibleFrame
-        top = anchor.minY - 4
+        let top = anchor.minY - 4
+        self.top = top
         let x = min(max(anchor.minX, visible.minX + 8), visible.maxX - size.width - 8)
         super.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: false)
         makeKeyAndOrderFront(nil)
