@@ -1,6 +1,16 @@
 import Foundation
 import Testing
 
+@MainActor @Suite struct AppIconsTests {
+
+    @Test func resolvesAnInstalledAppAndNothingElse() {
+        #expect(AppIcons.icon(for: "com.apple.finder") != nil)
+        #expect(AppIcons.icon(for: "com.example.ClipTests.absent") == nil)
+        #expect(AppIcons.icon(for: "") == nil)
+        #expect(AppIcons.icon(for: nil) == nil)
+    }
+}
+
 @Suite struct HexColorTests {
 
     @Test func readsSixDigits() throws {

@@ -239,6 +239,8 @@ struct ItemRow: View {
                     .resizable()
                     .interpolation(.high)
                     .frame(width: 14, height: 14)
+            } else {
+                Icon(name: .appWindow).foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 8)
