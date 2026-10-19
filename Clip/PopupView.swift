@@ -103,7 +103,13 @@ struct PopupView: View {
 
     private var footer: some View {
         HStack(spacing: 4) {
-            Spacer()
+            Button { if menu.tapClear() { onClear() } } label: {
+                Label { Text(menu.confirmsClear ? "Confirmer ?" : "Tout effacer") } icon: { Icon(name: .trash) }
+            }
+            .buttonStyle(HoverStyle())
+            .foregroundStyle(menu.confirmsClear ? Color.red : Color.primary)
+            .disabled(history.items.isEmpty)
+
             Button { menu.showsSettings.toggle() } label: {
                 Icon(name: .gearSix, size: 15)
             }
@@ -140,9 +146,6 @@ struct PopupView: View {
             } else if launch.status == .requiresApproval {
                 hint("Autorise Clip dans Réglages Système > Général > Ouverture.")
             }
-
-            SettingsRow(icon: .trash, title: "Tout effacer")
-                .onTapGesture(count: 2) { onClear() }
 
             Button { NSApp.terminate(nil) } label: {
                 Label { Text("Quitter Clip") } icon: { Icon(name: .power) }
@@ -197,26 +200,6 @@ struct HoverStyle: ButtonStyle {
                 )
                 .onHover { hovered = $0 }
         }
-    }
-}
-
-/// A row with the menu's own look, for a row whose click means something else than a button's single click.
-struct SettingsRow: View {
-    let icon: Phosphor
-    let title: String
-    @State private var hovered = false
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Icon(name: icon)
-            Text(title)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 8)
-        .frame(height: 28)
-        .contentShape(Rectangle())
-        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(hovered ? 0.08 : 0)))
-        .onHover { hovered = $0 }
     }
 }
 

@@ -77,4 +77,24 @@ import Testing
         menu.query = " "
         #expect(menu.visibleItems.count == 3)
     }
+
+    @Test func clearAllNeedsASecondTapWithinThreeSeconds() async throws {
+        let (history, dir) = makeHistory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let menu = MenuState(history: history)
+
+        #expect(!menu.tapClear())
+        #expect(menu.confirmsClear)
+        #expect(menu.tapClear())
+        #expect(!menu.confirmsClear)
+
+        #expect(!menu.tapClear())
+        menu.reset()
+        #expect(!menu.confirmsClear)
+        #expect(!menu.tapClear())
+
+        try await Task.sleep(for: .seconds(3.3))
+        #expect(!menu.confirmsClear)
+        #expect(!menu.tapClear())
+    }
 }

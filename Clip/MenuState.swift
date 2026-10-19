@@ -7,14 +7,18 @@ import Observation
 final class MenuState {
     /// Space between the list's edges and its first and last rows.
     static let listPadding: CGFloat = 6
+    private static let clearConfirmation: Duration = .seconds(3)
 
     let history: History
     var query = ""
     /// The pointer's distance from the list's top edge, nil while it is outside the list.
     var pointer: CGFloat?
     var showsSettings = false
+    /// « Tout effacer » was tapped once and waits for the second tap.
+    private(set) var confirmsClear = false
     /// Bumped on each opening, so the hidden search field takes the keyboard again.
     private(set) var openings = 0
+    private var clearTimeout: Task<Void, Never>?
 
     init(history: History) {
         self.history = history
@@ -46,10 +50,32 @@ final class MenuState {
 
     func didOpen() { openings += 1 }
 
+    /// The first tap arms « Tout effacer » for 3 seconds. Returns true for a second tap within that time.
+    func tapClear() -> Bool {
+        if confirmsClear {
+            disarmClear()
+            return true
+        }
+        confirmsClear = true
+        clearTimeout = Task { [weak self] in
+            try? await Task.sleep(for: Self.clearConfirmation)
+            guard !Task.isCancelled else { return }
+            self?.confirmsClear = false
+        }
+        return false
+    }
+
     func reset() {
         query = ""
         pointer = nil
         showsSettings = false
+        disarmClear()
+    }
+
+    private func disarmClear() {
+        clearTimeout?.cancel()
+        clearTimeout = nil
+        confirmsClear = false
     }
 }
 
