@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
+import os
 
 /// Watches the general pasteboard and reads each new copy as a `Capture`.
 /// macOS posts no notification when the pasteboard changes, so Clip polls `changeCount`, a cheap integer.
@@ -40,15 +41,18 @@ final class Pasteboard {
     }
 
     /// Puts an item back on the pasteboard. Text goes as plain text only. Clip then ignores its own write.
-    func write(_ content: Content, representations: Representations?) {
+    /// Returns false when files took too long to answer: the write still happens, but it is too late to paste.
+    @discardableResult
+    func write(_ content: Content, representations: Representations?) async -> Bool {
+        var answered = true
+        if case .files(let urls) = content {
+            answered = await Self.requestAccess(to: urls, within: 5)
+        }
         pasteboard.clearContents()
         switch content {
         case .text(let text):
             pasteboard.setString(text, forType: .string)
         case .files(let urls):
-            // Without access to the file's folder (Documents, Desktop…), macOS silently drops file URLs.
-            // Opening each file once makes macOS ask for that access when Clip lacks it.
-            for url in urls { try? FileHandle(forReadingFrom: url).close() }
             pasteboard.writeObjects(urls.map { $0 as NSURL })
         case .data:
             pasteboard.writeObjects((representations ?? []).map { list in
@@ -60,6 +64,37 @@ final class Pasteboard {
             })
         }
         changeCount = pasteboard.changeCount
+        return answered
+    }
+
+    /// Without access to a file's folder (Documents, Desktop…), macOS silently drops file URLs. Opening each file once
+    /// makes macOS ask for that access when Clip lacks it. The opens run off the main thread, skip named pipes and devices,
+    /// and never wait for a writer. Returns false if they still run after `seconds`, as on an unreachable network volume.
+    nonisolated private static func requestAccess(to urls: [URL], within seconds: Double) async -> Bool {
+        let resumed = OSAllocatedUnfairLock(initialState: false)
+        return await withCheckedContinuation { continuation in
+            let finish: @Sendable (Bool) -> Void = { answered in
+                let first = resumed.withLock { done in
+                    defer { done = true }
+                    return !done
+                }
+                if first { continuation.resume(returning: answered) }
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                for url in urls { touch(url) }
+                finish(true)
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { finish(false) }
+        }
+    }
+
+    nonisolated private static func touch(_ url: URL) {
+        let target = url.resolvingSymlinksInPath()
+        guard let type = try? target.resourceValues(forKeys: [.fileResourceTypeKey]).fileResourceType,
+              type == .regular || type == .directory
+        else { return }
+        let descriptor = open(target.path(percentEncoded: false), O_RDONLY | O_NONBLOCK)
+        if descriptor >= 0 { close(descriptor) }
     }
 
     func clear() {

@@ -8,7 +8,7 @@ import Testing
         NSPasteboard(name: NSPasteboard.Name("ClipTests-\(UUID().uuidString)"))
     }
 
-    @Test func holdsWhatClipWroteBeforeARelaunch() throws {
+    @Test func holdsWhatClipWroteBeforeARelaunch() async throws {
         let board = makeBoard()
         defer { board.releaseGlobally() }
         let file = FileManager.default.temporaryDirectory.appending(path: "ClipTests-\(UUID().uuidString).txt")
@@ -24,7 +24,7 @@ import Testing
             (History.content(of: .data(representations)), representations),
         ]
         for (content, representations) in items {
-            Pasteboard(board).write(content, representations: representations)
+            #expect(await Pasteboard(board).write(content, representations: representations))
             #expect(Pasteboard(board).holds(content))
         }
     }
@@ -41,11 +41,11 @@ import Testing
         #expect(!relaunched.holds(.text("Autre chose")))
     }
 
-    @Test func clearLeavesNothingHeld() {
+    @Test func clearLeavesNothingHeld() async {
         let board = makeBoard()
         defer { board.releaseGlobally() }
         let pasteboard = Pasteboard(board)
-        pasteboard.write(.text("secret"), representations: nil)
+        await pasteboard.write(.text("secret"), representations: nil)
 
         pasteboard.clear()
 
@@ -54,7 +54,7 @@ import Testing
     }
 
     /// A named pipe opens only once a writer shows up. Pasting one must not wait for that.
-    @Test func writingANamedPipeDoesNotWaitForAWriter() throws {
+    @Test func writingANamedPipeDoesNotWaitForAWriter() async throws {
         let board = makeBoard()
         defer { board.releaseGlobally() }
         let fifo = FileManager.default.temporaryDirectory.appending(path: "ClipTests-\(UUID().uuidString).fifo")
@@ -68,7 +68,7 @@ import Testing
         }
 
         let start = ContinuousClock.now
-        Pasteboard(board).write(.files([fifo]), representations: nil)
+        #expect(await Pasteboard(board).write(.files([fifo]), representations: nil))
 
         #expect(ContinuousClock.now - start < .seconds(1))
         #expect(Pasteboard(board).holds(.files([fifo])))

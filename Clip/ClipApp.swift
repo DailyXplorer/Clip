@@ -80,11 +80,15 @@ final class ClipApp: NSObject, NSApplicationDelegate {
 
 extension ClipApp {
     /// Closes the menu first: Clip never took focus, so ⌘V lands in the app the user was in.
+    /// No ⌘V when files answered too late: the user may have moved on to another app.
     private func paste(_ item: Item) {
         panel?.close()
-        pasteboard.write(item.content, representations: history.representations(of: item))
+        let representations = history.representations(of: item)
         history.moveToTop(item.id)
-        if AXIsProcessTrusted() { Pasteboard.sendPasteShortcut() }
+        Task {
+            guard await pasteboard.write(item.content, representations: representations) else { return }
+            if AXIsProcessTrusted() { Pasteboard.sendPasteShortcut() }
+        }
     }
 
     /// Deleting an item the pasteboard still holds empties the pasteboard too, so nothing of it remains.
