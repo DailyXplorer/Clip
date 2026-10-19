@@ -1,0 +1,53 @@
+name: Clip
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    DEVELOPMENT_TEAM: YOUR_TEAM_ID
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: Apple Development
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+targets:
+  Clip:
+    type: application
+    platform: macOS
+    sources:
+      - Clip
+    info:
+      path: Clip/Info.plist
+      properties:
+        CFBundleDisplayName: Clip
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: Icônes Phosphor (MIT), police DM Sans (OFL)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.Clip
+        ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
+  ClipTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - ClipTests
+      - path: Clip/History.swift
+      - path: Clip/Visuals.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.ClipTests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Clip:
+    build:
+      targets:
+        Clip: all
+    test:
+      targets:
+        - ClipTests
