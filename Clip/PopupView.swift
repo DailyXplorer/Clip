@@ -60,6 +60,7 @@ struct PopupView: View {
                 TextField("", text: $menu.query)
                     .textFieldStyle(.plain)
                     .focused($searchFocused)
+                    .accessibilityLabel("Rechercher")
             }
             .padding(.horizontal, 14)
             .frame(height: 36)
@@ -123,6 +124,7 @@ struct PopupView: View {
             Button { menu.showsSettings.toggle() } label: {
                 Icon(name: .gearSix, size: 15)
             }
+            .accessibilityLabel("Réglages")
             .buttonStyle(HoverStyle(square: true, active: menu.showsSettings))
         }
         .padding(6)
@@ -134,12 +136,14 @@ struct PopupView: View {
                 Text("Éléments gardés")
                 Spacer()
                 Button { setLimit(history.limit - 5) } label: { Icon(name: .minus, size: 12) }
+                    .accessibilityLabel("Moins")
                     .buttonStyle(HoverStyle(square: true))
                     .disabled(history.limit <= History.limitRange.lowerBound)
                 Text("\(history.limit)")
                     .monospacedDigit()
                     .frame(width: 30)
                 Button { setLimit(history.limit + 5) } label: { Icon(name: .plus, size: 12) }
+                    .accessibilityLabel("Plus")
                     .buttonStyle(HoverStyle(square: true))
                     .disabled(history.limit >= History.limitRange.upperBound)
             }
@@ -249,6 +253,7 @@ struct ItemRow: View {
                     .resizable()
                     .interpolation(.high)
                     .frame(width: 14, height: 14)
+                    .accessibilityHidden(true)
             } else {
                 Icon(name: .appWindow).foregroundStyle(.secondary)
             }
@@ -281,6 +286,7 @@ struct ItemRow: View {
                     .aspectRatio(contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                     .frame(maxWidth: 220, maxHeight: 44, alignment: .leading)
+                    .accessibilityLabel(UTType(type)?.localizedDescription ?? "Image")
             } else {
                 Icon(name: History.isImage(type) ? .image : .cube).foregroundStyle(.secondary)
                 Text(UTType(type)?.localizedDescription ?? type).foregroundStyle(.secondary).lineLimit(1)

@@ -21,12 +21,13 @@ enum Phosphor: String {
     var nsImage: NSImage? { NSImage(named: rawValue) }
 }
 
+/// Decorative: VoiceOver would read the asset name. A button showing only an icon gets its own label.
 struct Icon: View {
     let name: Phosphor
     var size: CGFloat = 14
 
     var body: some View {
-        Image(name.rawValue)
+        Image(decorative: name.rawValue)
             .resizable()
             .renderingMode(.template)
             .interpolation(.high)
