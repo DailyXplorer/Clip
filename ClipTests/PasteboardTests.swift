@@ -52,4 +52,25 @@ import Testing
         #expect(!Pasteboard(board).holds(.text("secret")))
         #expect(board.pasteboardItems?.isEmpty ?? true)
     }
+
+    /// A named pipe opens only once a writer shows up. Pasting one must not wait for that.
+    @Test func writingANamedPipeDoesNotWaitForAWriter() throws {
+        let board = makeBoard()
+        defer { board.releaseGlobally() }
+        let fifo = FileManager.default.temporaryDirectory.appending(path: "ClipTests-\(UUID().uuidString).fifo")
+        let path = fifo.path(percentEncoded: false)
+        try #require(mkfifo(path, 0o600) == 0)
+        defer { try? FileManager.default.removeItem(at: fifo) }
+        // Releases a reader stuck on the pipe, so a failing run ends instead of hanging.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+            let descriptor = open(path, O_WRONLY | O_NONBLOCK)
+            if descriptor >= 0 { close(descriptor) }
+        }
+
+        let start = ContinuousClock.now
+        Pasteboard(board).write(.files([fifo]), representations: nil)
+
+        #expect(ContinuousClock.now - start < .seconds(1))
+        #expect(Pasteboard(board).holds(.files([fifo])))
+    }
 }

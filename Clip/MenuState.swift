@@ -17,6 +17,8 @@ final class MenuState {
     /// The list's top edge, padding included, measured like `pointer`. The search field appearing
     /// and scrolling move it under a still pointer.
     var listTop: CGFloat = 0
+    /// The list's visible part, measured like `pointer`. Rows scrolled or pushed out of it are never hovered.
+    var viewport: Range<CGFloat> = 0..<0
     var showsSettings = false
     /// « Tout effacer » was tapped once and waits for the second tap.
     private(set) var confirmsClear = false
@@ -45,7 +47,9 @@ final class MenuState {
     /// under a still pointer (a new copy, a deletion, a search, a scroll) is the hovered one, without waiting
     /// for the pointer to move.
     var hovered: UUID? {
-        guard var distance = pointer.map({ $0 - listTop - Self.listPadding }), distance >= 0 else { return nil }
+        guard let pointer, viewport.contains(pointer) else { return nil }
+        var distance = pointer - listTop - Self.listPadding
+        guard distance >= 0 else { return nil }
         for item in visibleItems {
             distance -= item.rowHeight
             if distance < 0 { return item.id }

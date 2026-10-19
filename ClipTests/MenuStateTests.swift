@@ -18,6 +18,7 @@ import Testing
         history.add(.text("a"), sourceApp: nil)
         let ids = history.items.map(\.id)
         let menu = MenuState(history: history)
+        menu.viewport = 0..<128
 
         // 6 pt of padding, then rows of 30, 56 and 30 pt.
         #expect(menu.hovered == nil)
@@ -44,6 +45,7 @@ import Testing
         history.add(.text("b"), sourceApp: nil)
         history.add(.text("a"), sourceApp: nil)
         let menu = MenuState(history: history)
+        menu.viewport = 0..<420
         menu.pointer = 50
         let b = try #require(menu.hovered)
         #expect(history.items.first { $0.id == b }?.content == .text("b"))
@@ -70,6 +72,7 @@ import Testing
         history.add(.text("a"), sourceApp: nil)
         let ids = history.items.map(\.id)
         let menu = MenuState(history: history)
+        menu.viewport = 0..<420
         menu.listTop = 40
         menu.pointer = 90
         #expect(menu.hovered == ids[1])
@@ -83,6 +86,31 @@ import Testing
         #expect(menu.hovered == ids[2])
 
         menu.listTop = 100
+        #expect(menu.hovered == nil)
+    }
+
+    @Test func rowsOutsideTheVisibleListAreNeverHovered() throws {
+        let (history, dir) = makeHistory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for n in 1...15 { history.add(.text("\(n)"), sourceApp: nil) }
+        let ids = history.items.map(\.id)
+        let menu = MenuState(history: history)
+
+        // The search row (37 pt) sits above a full list. The pointer rests on the lowest visible row.
+        menu.listTop = 37
+        menu.viewport = 37..<457
+        menu.pointer = 445
+        #expect(menu.hovered == ids[13])
+
+        // Escape collapses the search row: the list moves up and the footer is now under the still pointer.
+        menu.listTop = 0
+        menu.viewport = 0..<420
+        #expect(menu.hovered == nil)
+
+        // Scrolled down by 200 pt, the pointer above the list is not over the rows clipped there.
+        menu.listTop = 37 - 200
+        menu.viewport = 37..<457
+        menu.pointer = 20
         #expect(menu.hovered == nil)
     }
 

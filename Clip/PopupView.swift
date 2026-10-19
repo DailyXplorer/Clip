@@ -103,6 +103,10 @@ struct PopupView: View {
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).minY } action: { menu.listTop = $0 }
         }
         .frame(height: min(height, Self.maxListHeight))
+        .onGeometryChange(for: Range<CGFloat>.self) { proxy in
+            let frame = proxy.frame(in: .named(Self.space))
+            return frame.minY..<frame.maxY
+        } action: { menu.viewport = $0 }
         // Hover reports stop with the list, so its last position says nothing about where the pointer is now.
         .onDisappear { menu.pointer = nil }
     }
