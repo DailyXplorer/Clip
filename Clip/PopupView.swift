@@ -110,6 +110,8 @@ struct PopupView: View {
         } action: { menu.viewport = $0 }
         // Hover reports stop with the list, so its last position says nothing about where the pointer is now.
         .onDisappear { menu.pointer = nil }
+        // A new scroll view on each opening starts at the top, where the newest copy and the last paste are.
+        .id(menu.openings)
     }
 
     private var footer: some View {

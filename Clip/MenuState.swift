@@ -22,7 +22,7 @@ final class MenuState {
     var showsSettings = false
     /// « Tout effacer » was tapped once and waits for the second tap.
     private(set) var confirmsClear = false
-    /// Bumped on each opening, so the hidden search field takes the keyboard again.
+    /// Bumped on each opening, so the hidden search field takes the keyboard again and the list starts at the top.
     private(set) var openings = 0
     private var clearTimeout: Task<Void, Never>?
 
