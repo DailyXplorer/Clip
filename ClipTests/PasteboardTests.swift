@@ -73,4 +73,61 @@ import Testing
         #expect(ContinuousClock.now - start < .seconds(1))
         #expect(Pasteboard(board).holds(.files([fifo])))
     }
+
+    /// While a file paste waits on its files, the user can paste again, delete an item, clear all or copy elsewhere.
+    /// The waiting paste then neither writes nor pastes: it would undo what the user just did.
+    @Test func supersededFilePasteNeitherWritesNorPastes() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "ClipTests-\(UUID().uuidString).txt")
+        try Data("x".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        for interruption in ["newer paste", "delete", "clear all", "copy elsewhere"] {
+            await supersede(pasteOf: file, by: interruption)
+        }
+    }
+
+    private func supersede(pasteOf file: URL, by interruption: String) async {
+        let board = makeBoard()
+        defer { board.releaseGlobally() }
+        let gate = Gate()
+        let pasteboard = Pasteboard(board, requestAccess: { _ in await gate.wait(); return true })
+
+        let pending = Task { await pasteboard.write(.files([file]), representations: nil) }
+        while !gate.isWaiting { await Task.yield() }
+        let expected: Content?
+        switch interruption {
+        case "newer paste":
+            await pasteboard.write(.text("newer"), representations: nil)
+            expected = .text("newer")
+        case "delete":
+            pasteboard.cancelPendingWrite()
+            expected = nil
+        case "clear all":
+            pasteboard.clear()
+            expected = nil
+        default:
+            board.clearContents()
+            board.setString("copied elsewhere", forType: .string)
+            expected = .text("copied elsewhere")
+        }
+        gate.open()
+
+        #expect(await pending.value == false, "\(interruption)")
+        #expect(!pasteboard.holds(.files([file])), "\(interruption)")
+        if let expected { #expect(pasteboard.holds(expected), "\(interruption)") }
+    }
+}
+
+/// Holds a stubbed file access until the test opens it.
+@MainActor private final class Gate {
+    private var continuation: CheckedContinuation<Void, Never>?
+    var isWaiting: Bool { continuation != nil }
+
+    func wait() async {
+        await withCheckedContinuation { continuation = $0 }
+    }
+
+    func open() {
+        continuation?.resume()
+        continuation = nil
+    }
 }

@@ -80,7 +80,7 @@ final class ClipApp: NSObject, NSApplicationDelegate {
 
 extension ClipApp {
     /// Closes the menu first: Clip never took focus, so ⌘V lands in the app the user was in.
-    /// No ⌘V when files answered too late: the user may have moved on to another app.
+    /// No ⌘V when files answered too late, or when the user pasted, deleted, cleared or copied meanwhile.
     private func paste(_ item: Item) {
         panel?.close()
         let representations = history.representations(of: item)
@@ -93,8 +93,10 @@ extension ClipApp {
 
     /// Deleting an item the pasteboard still holds empties the pasteboard too, so nothing of it remains.
     /// The comparison is on content, so it still works after a relaunch, when the item's id is long gone.
+    /// A file paste still waiting on its files is dropped, so it cannot bring the deleted item back.
     private func delete(_ id: UUID) {
         guard let item = history.items.first(where: { $0.id == id }) else { return }
+        pasteboard.cancelPendingWrite()
         history.remove(id)
         Thumbnails.keep(only: Set(history.items.map(\.id)))
         if pasteboard.holds(item.content) { pasteboard.clear() }
