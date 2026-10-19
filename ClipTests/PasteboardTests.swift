@@ -74,6 +74,29 @@ import Testing
         #expect(Pasteboard(board).holds(.files([fifo])))
     }
 
+    /// macOS shows its folder-access prompt while the files are opened, and the user may answer after the budget.
+    /// The files are written only once access is answered, then without ⌘V: written earlier, they would paste nothing.
+    @Test func slowFileAccessWritesOnlyOnceAnswered() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "ClipTests-\(UUID().uuidString).txt")
+        try Data("x".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let board = makeBoard()
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.setString("before", forType: .string)
+        let gate = Gate()
+        let pasteboard = Pasteboard(board, pasteBudget: .milliseconds(50), requestAccess: { _ in await gate.wait() })
+
+        let pending = Task { await pasteboard.write(.files([file]), representations: nil) }
+        while !gate.isWaiting { await Task.yield() }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(pasteboard.holds(.text("before")))
+        gate.open()
+
+        #expect(await pending.value == false)
+        #expect(pasteboard.holds(.files([file])))
+    }
+
     /// While a file paste waits on its files, the user can paste again, delete an item, clear all or copy elsewhere.
     /// The waiting paste then neither writes nor pastes: it would undo what the user just did.
     @Test func supersededFilePasteNeitherWritesNorPastes() async throws {
@@ -89,7 +112,7 @@ import Testing
         let board = makeBoard()
         defer { board.releaseGlobally() }
         let gate = Gate()
-        let pasteboard = Pasteboard(board, requestAccess: { _ in await gate.wait(); return true })
+        let pasteboard = Pasteboard(board, requestAccess: { _ in await gate.wait() })
 
         let pending = Task { await pasteboard.write(.files([file]), representations: nil) }
         while !gate.isWaiting { await Task.yield() }

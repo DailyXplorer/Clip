@@ -1,7 +1,6 @@
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
-import os
 
 /// Watches the general pasteboard and reads each new copy as a `Capture`.
 /// macOS posts no notification when the pasteboard changes, so Clip polls `changeCount`, a cheap integer.
@@ -16,7 +15,8 @@ final class Pasteboard {
     /// Bumped by each write and each cancel, so a file paste that waited can tell it was superseded.
     private var generation = 0
     /// Opens a file paste's files so macOS asks for folder access. Tests stand in for the real wait.
-    private let requestAccess: @MainActor ([URL]) async -> Bool
+    private let requestAccess: @MainActor ([URL]) async -> Void
+    private let pasteBudget: Duration
 
     /// Marked by the source app itself as not a user copy (snippet expanders, other clipboard tools).
     private static let ignoredTypes: Set<NSPasteboard.PasteboardType> = [
@@ -26,9 +26,11 @@ final class Pasteboard {
 
     init(
         _ pasteboard: NSPasteboard = .general,
-        requestAccess: @escaping @MainActor ([URL]) async -> Bool = { await Pasteboard.requestAccess(to: $0, within: 5) }
+        pasteBudget: Duration = .seconds(5),
+        requestAccess: @escaping @MainActor ([URL]) async -> Void = { await Pasteboard.requestAccess(to: $0) }
     ) {
         self.pasteboard = pasteboard
+        self.pasteBudget = pasteBudget
         self.requestAccess = requestAccess
         changeCount = pasteboard.changeCount
     }
@@ -49,8 +51,10 @@ final class Pasteboard {
     }
 
     /// Puts an item back on the pasteboard. Text goes as plain text only. Clip then ignores its own write.
-    /// Returns false when it is too late to paste: files took too long to answer (the write still happens), or the user
-    /// moved on while they did (another paste, a delete, a clear, a copy elsewhere), and then nothing is written at all.
+    /// Files are written only once their folder access is answered, however long that takes: written earlier, they paste
+    /// nothing. Returns false when it is too late to paste: access took longer than `pasteBudget` (the write still
+    /// happens), or the user moved on meanwhile (another paste, a delete, a clear, a copy elsewhere), and then nothing is
+    /// written at all.
     @discardableResult
     func write(_ content: Content, representations: Representations?) async -> Bool {
         generation += 1
@@ -58,7 +62,9 @@ final class Pasteboard {
         let countBefore = pasteboard.changeCount
         var answered = true
         if case .files(let urls) = content {
-            answered = await requestAccess(urls)
+            let start = ContinuousClock.now
+            await requestAccess(urls)
+            answered = ContinuousClock.now - start <= pasteBudget
             guard generation == token, pasteboard.changeCount == countBefore else { return false }
         }
         pasteboard.clearContents()
@@ -82,22 +88,13 @@ final class Pasteboard {
 
     /// Without access to a file's folder (Documents, Desktop…), macOS silently drops file URLs. Opening each file once
     /// makes macOS ask for that access when Clip lacks it. The opens run off the main thread, skip named pipes and devices,
-    /// and never wait for a writer. Returns false if they still run after `seconds`, as on an unreachable network volume.
-    nonisolated private static func requestAccess(to urls: [URL], within seconds: Double) async -> Bool {
-        let resumed = OSAllocatedUnfairLock(initialState: false)
-        return await withCheckedContinuation { continuation in
-            let finish: @Sendable (Bool) -> Void = { answered in
-                let first = resumed.withLock { done in
-                    defer { done = true }
-                    return !done
-                }
-                if first { continuation.resume(returning: answered) }
-            }
+    /// and never wait for a writer. Returns once the user has answered, or never on an unreachable network volume.
+    nonisolated private static func requestAccess(to urls: [URL]) async {
+        await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 for url in urls { touch(url) }
-                finish(true)
+                continuation.resume()
             }
-            DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { finish(false) }
         }
     }
 
