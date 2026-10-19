@@ -12,7 +12,6 @@ final class ClipApp: NSObject, NSApplicationDelegate {
     private let permissions = Permissions()
     private let launch = LaunchAtLogin()
     private var keyMonitor: Any?
-    private var scrollMonitor: Any?
     private let history = History(
         directory: URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "com.example.Clip"),
         limit: UserDefaults.standard.object(forKey: "limit") as? Int ?? 20
@@ -44,11 +43,6 @@ final class ClipApp: NSObject, NSApplicationDelegate {
             let flags = event.modifierFlags
             let handled = MainActor.assumeIsolated { self?.handleKey(keyCode, flags) ?? false }
             return handled ? nil : event
-        }
-
-        scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            _ = MainActor.assumeIsolated { self?.handleScroll() }
-            return event
         }
 
         pasteboard.onChange = { [weak self] capture, sourceApp in
@@ -105,12 +99,6 @@ extension ClipApp {
         history.removeAll()
         pasteboard.clear()
         Thumbnails.keep(only: [])
-    }
-
-    /// A scroll slides the list under a still pointer, and no hover event says where the pointer now is in it.
-    private func handleScroll() {
-        guard panel?.isKeyWindow == true else { return }
-        menu.pointer = nil
     }
 
     /// Keys the menu handles before the search field sees them. Everything else is typing.

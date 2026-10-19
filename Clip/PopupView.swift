@@ -11,6 +11,8 @@ struct PopupView: View {
     @FocusState private var searchFocused: Bool
 
     private static let maxListHeight: CGFloat = 420
+    /// The whole menu, whose top edge never moves while it is open.
+    nonisolated private static let space = "menu"
 
     private var history: History { menu.history }
 
@@ -47,6 +49,7 @@ struct PopupView: View {
         }
         .frame(width: 340)
         .font(.dmSans(13))
+        .coordinateSpace(.named(Self.space))
     }
 
     /// Invisible and zero-height while empty, yet focused: the first key typed makes it appear.
@@ -91,14 +94,17 @@ struct PopupView: View {
             }
             .padding(MenuState.listPadding)
             .contentShape(Rectangle())
-            .onContinuousHover { phase in
+            .onContinuousHover(coordinateSpace: .named(Self.space)) { phase in
                 switch phase {
                 case .active(let location): menu.pointer = location.y
                 case .ended: menu.pointer = nil
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).minY } action: { menu.listTop = $0 }
         }
         .frame(height: min(height, Self.maxListHeight))
+        // Hover reports stop with the list, so its last position says nothing about where the pointer is now.
+        .onDisappear { menu.pointer = nil }
     }
 
     private var footer: some View {

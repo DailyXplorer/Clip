@@ -62,6 +62,30 @@ import Testing
         #expect(menu.hovered == nil)
     }
 
+    @Test func theListMovingUnderAStillPointerChangesTheHoveredRow() throws {
+        let (history, dir) = makeHistory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        history.add(.text("c"), sourceApp: nil)
+        history.add(.text("b"), sourceApp: nil)
+        history.add(.text("a"), sourceApp: nil)
+        let ids = history.items.map(\.id)
+        let menu = MenuState(history: history)
+        menu.listTop = 40
+        menu.pointer = 90
+        #expect(menu.hovered == ids[1])
+
+        // The search field appears above the list and pushes it down by 36 pt.
+        menu.listTop = 76
+        #expect(menu.hovered == ids[0])
+
+        // The list scrolls up by two rows.
+        menu.listTop = 16
+        #expect(menu.hovered == ids[2])
+
+        menu.listTop = 100
+        #expect(menu.hovered == nil)
+    }
+
     @Test func searchIgnoresCaseAndAccentsAndMatchesFileNames() {
         let (history, dir) = makeHistory()
         defer { try? FileManager.default.removeItem(at: dir) }

@@ -11,8 +11,12 @@ final class MenuState {
 
     let history: History
     var query = ""
-    /// The pointer's distance from the list's top edge, nil while it is outside the list.
+    /// The pointer's distance from the menu's top edge, nil while it is outside the list.
+    /// The menu's top edge stays under the menu bar icon, so a still pointer keeps its value.
     var pointer: CGFloat?
+    /// The list's top edge, padding included, measured like `pointer`. The search field appearing
+    /// and scrolling move it under a still pointer.
+    var listTop: CGFloat = 0
     var showsSettings = false
     /// « Tout effacer » was tapped once and waits for the second tap.
     private(set) var confirmsClear = false
@@ -37,10 +41,11 @@ final class MenuState {
         }
     }
 
-    /// The row under the pointer, worked out from the rows shown now. A row that slides under a still pointer
-    /// (a new copy, a deletion, a search) is the hovered one, without waiting for the pointer to move.
+    /// The row under the pointer, worked out from the rows shown now and where the list is. A row that slides
+    /// under a still pointer (a new copy, a deletion, a search, a scroll) is the hovered one, without waiting
+    /// for the pointer to move.
     var hovered: UUID? {
-        guard var distance = pointer.map({ $0 - Self.listPadding }), distance >= 0 else { return nil }
+        guard var distance = pointer.map({ $0 - listTop - Self.listPadding }), distance >= 0 else { return nil }
         for item in visibleItems {
             distance -= item.rowHeight
             if distance < 0 { return item.id }
