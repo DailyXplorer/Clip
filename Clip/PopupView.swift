@@ -2,27 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What the menu shows right now. Reset each time it closes.
-@MainActor
-@Observable
-final class MenuState {
-    var query = ""
-    var hovered: UUID?
-    var showsSettings = false
-    /// Bumped on each opening, so the hidden search field takes the keyboard again.
-    private(set) var openings = 0
-
-    func didOpen() { openings += 1 }
-
-    func reset() {
-        query = ""
-        hovered = nil
-        showsSettings = false
-    }
-}
-
 struct PopupView: View {
-    let history: History
     let permissions: Permissions
     let launch: LaunchAtLogin
     @Bindable var menu: MenuState
@@ -31,6 +11,8 @@ struct PopupView: View {
     @FocusState private var searchFocused: Bool
 
     private static let maxListHeight: CGFloat = 420
+
+    private var history: History { menu.history }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -49,7 +31,7 @@ struct PopupView: View {
 
             if history.items.isEmpty {
                 placeholder("Rien de copié pour l'instant")
-            } else if visibleItems.isEmpty {
+            } else if menu.visibleItems.isEmpty {
                 placeholder("Aucun résultat")
             } else {
                 list
@@ -85,22 +67,6 @@ struct PopupView: View {
         .clipped()
         .onAppear { searchFocused = true }
         .onChange(of: menu.openings) { searchFocused = true }
-        .onChange(of: menu.query) { menu.hovered = nil }
-    }
-
-    private var visibleItems: [Item] {
-        let query = menu.query.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return history.items }
-        return history.items.filter { Self.matches($0, query) }
-    }
-
-    /// Case- and accent-insensitive, on text and file names. Images and other data have no text to match.
-    private static func matches(_ item: Item, _ query: String) -> Bool {
-        switch item.content {
-        case .text(let text): text.localizedStandardContains(query)
-        case .files(let urls): urls.contains { $0.lastPathComponent.localizedStandardContains(query) }
-        case .data: false
-        }
     }
 
     private func placeholder(_ text: String) -> some View {
@@ -111,39 +77,28 @@ struct PopupView: View {
     }
 
     private var list: some View {
-        let items = visibleItems
-        let height = items.reduce(12) { $0 + ItemRow.height(of: $1) }
+        let items = menu.visibleItems
+        let hovered = menu.hovered
+        let height = items.reduce(MenuState.listPadding * 2) { $0 + $1.rowHeight }
         return ScrollView {
             VStack(spacing: 0) {
                 ForEach(items) { item in
                     Button { onPick(item) } label: {
-                        ItemRow(item: item, history: history, hovered: menu.hovered == item.id)
+                        ItemRow(item: item, history: history, hovered: hovered == item.id)
                     }
                     .buttonStyle(.plain)
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active: menu.hovered = item.id
-                        case .ended: if menu.hovered == item.id { menu.hovered = nil }
-                        }
-                    }
                 }
             }
-            .padding(6)
-            .background(PointerTracker { y in menu.hovered = Self.row(at: y, in: items) })
+            .padding(MenuState.listPadding)
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let location): menu.pointer = location.y
+                case .ended: menu.pointer = nil
+                }
+            }
         }
         .frame(height: min(height, Self.maxListHeight))
-    }
-
-    /// The row under a position in the list's own top-down coordinates, nil on the padding around it.
-    private static func row(at y: CGFloat?, in items: [Item]) -> UUID? {
-        guard var distance = y else { return nil }
-        distance -= 6
-        guard distance >= 0 else { return nil }
-        for item in items {
-            distance -= ItemRow.height(of: item)
-            if distance < 0 { return item.id }
-        }
-        return nil
     }
 
     private var footer: some View {
@@ -292,11 +247,6 @@ struct ItemRow: View {
     let history: History
     let hovered: Bool
 
-    static func height(of item: Item) -> CGFloat {
-        if case .data(let type, _) = item.content, History.isImage(type) { return 56 }
-        return 30
-    }
-
     var body: some View {
         HStack(spacing: 8) {
             preview
@@ -309,7 +259,7 @@ struct ItemRow: View {
             }
         }
         .padding(.horizontal, 8)
-        .frame(height: Self.height(of: item))
+        .frame(height: item.rowHeight)
         .contentShape(Rectangle())
         .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(hovered ? 0.08 : 0)))
     }
@@ -356,51 +306,5 @@ struct ItemRow: View {
         text.prefix(300)
             .split(whereSeparator: \.isWhitespace)
             .joined(separator: " ")
-    }
-}
-
-/// Reports where the pointer is in the list, in the list's own top-down coordinates, and nil once it leaves.
-/// The rows keep their own `onContinuousHover` for the row the pointer is on, because the two APIs miss
-/// different events: a missed exit here would leave a highlight a later ⌘⌫ deletes the wrong item from.
-private struct PointerTracker: NSViewRepresentable {
-    let onMove: @MainActor (CGFloat?) -> Void
-
-    func makeNSView(context: Context) -> NSView {
-        let view = Tracker()
-        view.onMove = onMove
-        return view
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {
-        (view as? Tracker)?.onMove = onMove
-    }
-
-    final class Tracker: NSView {
-        var onMove: (@MainActor (CGFloat?) -> Void)?
-        private var area: NSTrackingArea?
-
-        override func updateTrackingAreas() {
-            super.updateTrackingAreas()
-            if let area { removeTrackingArea(area) }
-            let area = NSTrackingArea(
-                rect: .zero,
-                options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-                owner: self
-            )
-            addTrackingArea(area)
-            self.area = area
-        }
-
-        override func mouseMoved(with event: NSEvent) { report(event) }
-        override func mouseEntered(with event: NSEvent) { report(event) }
-        override func mouseExited(with event: NSEvent) { onMove?(nil) }
-
-        /// Clicks belong to the rows above: this view only watches the pointer.
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        private func report(_ event: NSEvent) {
-            let point = convert(event.locationInWindow, from: nil)
-            onMove?(bounds.contains(point) ? bounds.height - point.y : nil)
-        }
     }
 }

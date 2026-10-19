@@ -166,7 +166,7 @@ final class History {
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    static func isImage(_ type: String) -> Bool {
+    nonisolated static func isImage(_ type: String) -> Bool {
         UTType(type)?.conforms(to: .image) ?? false
     }
 

@@ -18,6 +18,11 @@
 		D583BD878B5B8CAB8380A375 /* DMSans.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 2093738BAD8C11A0129A9D8E /* DMSans.ttf */; };
 		DD41B6B218DC1BF22AC40BE2 /* Visuals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A4883B3A01BA8DF2EA05AA4 /* Visuals.swift */; };
 		F2183916DEB649AFBCD671E9 /* Pasteboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AC5FC1ECDFA1EB47B0E9AB0 /* Pasteboard.swift */; };
+		F3A1C0DE0000000000000002 /* MenuState.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A1C0DE0000000000000001 /* MenuState.swift */; };
+		F3A1C0DE0000000000000003 /* MenuState.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A1C0DE0000000000000001 /* MenuState.swift */; };
+		F3A1C0DE0000000000000004 /* Pasteboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AC5FC1ECDFA1EB47B0E9AB0 /* Pasteboard.swift */; };
+		F3A1C0DE0000000000000006 /* MenuStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A1C0DE0000000000000005 /* MenuStateTests.swift */; };
+		F3A1C0DE0000000000000008 /* PasteboardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A1C0DE0000000000000007 /* PasteboardTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +38,9 @@
 		E39AEFAC4399BFAF90ABAD73 /* ClipTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ClipTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E4C380F6E1F731317E3BBF71 /* PopupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopupView.swift; sourceTree = "<group>"; };
 		F0AF5E8AA28A2C51BEFFB3B9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F3A1C0DE0000000000000001 /* MenuState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuState.swift; sourceTree = "<group>"; };
+		F3A1C0DE0000000000000005 /* MenuStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuStateTests.swift; sourceTree = "<group>"; };
+		F3A1C0DE0000000000000007 /* PasteboardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteboardTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -41,6 +49,8 @@
 			children = (
 				1DB93FDC5C85075DF8A8412A /* HexColorTests.swift */,
 				48269AAEB1E738F01FE70831 /* HistoryTests.swift */,
+				F3A1C0DE0000000000000005 /* MenuStateTests.swift */,
+				F3A1C0DE0000000000000007 /* PasteboardTests.swift */,
 			);
 			path = ClipTests;
 			sourceTree = "<group>";
@@ -61,6 +71,7 @@
 				002921B5482098ED71C5E5A7 /* ClipApp.swift */,
 				D9703065A5C84291D808E502 /* History.swift */,
 				D68870588128EC583470FD69 /* Info.plist */,
+				F3A1C0DE0000000000000001 /* MenuState.swift */,
 				1AC5FC1ECDFA1EB47B0E9AB0 /* Pasteboard.swift */,
 				E4C380F6E1F731317E3BBF71 /* PopupView.swift */,
 				3A4883B3A01BA8DF2EA05AA4 /* Visuals.swift */,
@@ -182,6 +193,7 @@
 			files = (
 				3E46FF91A2FE649879D19646 /* ClipApp.swift in Sources */,
 				8265FA475F3D4A31F56E8C32 /* History.swift in Sources */,
+				F3A1C0DE0000000000000002 /* MenuState.swift in Sources */,
 				F2183916DEB649AFBCD671E9 /* Pasteboard.swift in Sources */,
 				2293A3EDD902A0BC5A3F8BF8 /* PopupView.swift in Sources */,
 				DD41B6B218DC1BF22AC40BE2 /* Visuals.swift in Sources */,
@@ -195,6 +207,10 @@
 				2B9271373231FE1FE1A10D9D /* HexColorTests.swift in Sources */,
 				C37DD1F56E50A75A7D38297A /* History.swift in Sources */,
 				18C753A301A52606FAB4F2A4 /* HistoryTests.swift in Sources */,
+				F3A1C0DE0000000000000003 /* MenuState.swift in Sources */,
+				F3A1C0DE0000000000000006 /* MenuStateTests.swift in Sources */,
+				F3A1C0DE0000000000000004 /* Pasteboard.swift in Sources */,
+				F3A1C0DE0000000000000008 /* PasteboardTests.swift in Sources */,
 				D5244DFD58B4405E73286742 /* Visuals.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

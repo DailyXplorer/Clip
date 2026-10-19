@@ -11,13 +11,13 @@ final class ClipApp: NSObject, NSApplicationDelegate {
     private let pasteboard = Pasteboard()
     private let permissions = Permissions()
     private let launch = LaunchAtLogin()
-    private let menu = MenuState()
     private var keyMonitor: Any?
     private var scrollMonitor: Any?
     private let history = History(
         directory: URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "com.example.Clip"),
         limit: UserDefaults.standard.object(forKey: "limit") as? Int ?? 20
     )
+    private lazy var menu = MenuState(history: history)
 
     static func main() {
         let app = NSApplication.shared
@@ -30,7 +30,6 @@ final class ClipApp: NSObject, NSApplicationDelegate {
         DMSans.register()
 
         let panel = Panel(content: PopupView(
-            history: history,
             permissions: permissions,
             launch: launch,
             menu: menu,
@@ -96,7 +95,6 @@ extension ClipApp {
     /// Deleting an item the pasteboard still holds empties the pasteboard too, so nothing of it remains.
     /// The comparison is on content, so it still works after a relaunch, when the item's id is long gone.
     private func delete(_ id: UUID) {
-        menu.hovered = nil
         guard let item = history.items.first(where: { $0.id == id }) else { return }
         history.remove(id)
         if pasteboard.holds(item.content) { pasteboard.clear() }
@@ -104,16 +102,15 @@ extension ClipApp {
 
     /// Empties the history, its files on disk and the pasteboard in one go.
     private func clearAll() {
-        menu.hovered = nil
         history.removeAll()
         pasteboard.clear()
         Thumbnails.keep(only: [])
     }
 
-    /// A scroll slides rows under a still pointer, so the row Clip points at is no longer the one below it.
+    /// A scroll slides the list under a still pointer, and no hover event says where the pointer now is in it.
     private func handleScroll() {
         guard panel?.isKeyWindow == true else { return }
-        menu.hovered = nil
+        menu.pointer = nil
     }
 
     /// Keys the menu handles before the search field sees them. Everything else is typing.

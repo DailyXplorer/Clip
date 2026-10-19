@@ -38,6 +38,8 @@ targets:
     sources:
       - ClipTests
       - path: Clip/History.swift
+      - path: Clip/MenuState.swift
+      - path: Clip/Pasteboard.swift
       - path: Clip/Visuals.swift
     settings:
       base:

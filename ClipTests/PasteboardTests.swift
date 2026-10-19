@@ -1,0 +1,55 @@
+import AppKit
+import Testing
+
+/// Each test uses its own named pasteboard, never the general one. A new `Pasteboard` stands for a relaunched Clip.
+@MainActor @Suite struct PasteboardTests {
+
+    private func makeBoard() -> NSPasteboard {
+        NSPasteboard(name: NSPasteboard.Name("ClipTests-\(UUID().uuidString)"))
+    }
+
+    @Test func holdsWhatClipWroteBeforeARelaunch() throws {
+        let board = makeBoard()
+        defer { board.releaseGlobally() }
+        let file = FileManager.default.temporaryDirectory.appending(path: "ClipTests-\(UUID().uuidString).txt")
+        try Data("x".utf8).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let representations: Representations = [
+            [Representation(type: "public.png", data: Data([1, 2, 3])), Representation(type: "public.tiff", data: Data([4]))],
+            [Representation(type: "com.example.second", data: Data([5]))],
+        ]
+        let items: [(Content, Representations?)] = [
+            (.text("Bonjour"), nil),
+            (.files([file]), nil),
+            (History.content(of: .data(representations)), representations),
+        ]
+        for (content, representations) in items {
+            Pasteboard(board).write(content, representations: representations)
+            #expect(Pasteboard(board).holds(content))
+        }
+    }
+
+    @Test func holdsAnotherAppsCopyByItsPlainText() {
+        let board = makeBoard()
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.setString("Gras de test", forType: .string)
+        board.setData(Data("{\\rtf1 Gras de test}".utf8), forType: .rtf)
+
+        let relaunched = Pasteboard(board)
+        #expect(relaunched.holds(.text("Gras de test")))
+        #expect(!relaunched.holds(.text("Autre chose")))
+    }
+
+    @Test func clearLeavesNothingHeld() {
+        let board = makeBoard()
+        defer { board.releaseGlobally() }
+        let pasteboard = Pasteboard(board)
+        pasteboard.write(.text("secret"), representations: nil)
+
+        pasteboard.clear()
+
+        #expect(!Pasteboard(board).holds(.text("secret")))
+        #expect(board.pasteboardItems?.isEmpty ?? true)
+    }
+}
