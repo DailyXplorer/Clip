@@ -45,7 +45,7 @@ Tout est dans `~/Library/Application Support/com.example.Clip/` :
 - `data/` : les images et les autres contenus, un dossier par élément.
 - `unreadable-<date>/`, seulement si `history.json` n'a pas pu être lu en entier (fichier abîmé, ou écrit par une version plus récente) : Clip y range l'ancien fichier et les contenus qu'il était seul à lister, sans jamais les effacer. Il garde les éléments qu'il a pu lire. « Tout effacer » supprime aussi ce dossier.
 
-Ce dossier est exclu des sauvegardes Time Machine : après « Tout effacer », aucune copie ne reste dans une sauvegarde. En contrepartie, une restauration Time Machine ne ramène pas l'historique.
+Ce dossier est exclu des sauvegardes Time Machine faites depuis que Clip pose cette exclusion : elles ne contiennent pas l'historique, et une restauration depuis l'une d'elles ne le ramène pas. Les sauvegardes faites avant gardent l'historique de cette époque, même après « Tout effacer ».
 
 Pour un fichier copié, Clip garde seulement son chemin. Si le fichier est déplacé ou supprimé, le coller ne donne plus rien. Clip n'envoie rien sur le réseau et n'écrit aucun contenu copié dans les journaux.
 
