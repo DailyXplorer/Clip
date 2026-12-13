@@ -6,6 +6,10 @@ options:
 configFiles:
   Debug: Config/Clip.xcconfig
   Release: Config/Clip.xcconfig
+packages:
+  # Meta's Astryx SwiftUI design system (MIT), vendored by scripts/vendor-astryx.sh.
+  AstryxApple:
+    path: Vendor/AstryxApple
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -21,6 +25,9 @@ targets:
     platform: macOS
     sources:
       - Clip
+    dependencies:
+      - package: AstryxApple
+        product: Astryx
     info:
       path: Clip/Info.plist
       properties:
@@ -29,10 +36,11 @@ targets:
         CFBundleVersion: "1"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
-        NSHumanReadableCopyright: Phosphor icons (MIT), DM Sans font (OFL)
+        NSHumanReadableCopyright: Astryx (MIT), Phosphor icons (MIT), Libre Franklin and Hubot Sans fonts (OFL)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(CLIP_BUNDLE_ID)
+        PRODUCT_NAME: $(CLIP_PRODUCT_NAME)
         ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
   ClipTests:
     type: bundle.unit-test

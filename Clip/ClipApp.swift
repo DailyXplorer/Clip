@@ -26,7 +26,7 @@ final class ClipApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        DMSans.register()
+        AppFonts.register()
 
         let panel = Panel(content: PopupView(
             permissions: permissions,
@@ -53,7 +53,7 @@ final class ClipApp: NSObject, NSApplicationDelegate {
         pasteboard.start()
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let image = Phosphor.clipboard.nsImage {
+        if let image = NSImage(named: PhosphorIcons.Asset.clipboard) {
             image.size = NSSize(width: 18, height: 18)
             image.isTemplate = true
             item.button?.image = image
@@ -63,6 +63,10 @@ final class ClipApp: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(togglePanel)
         statusItem = item
+
+        #if DEBUG
+        applyCaptureArguments()
+        #endif
     }
 
     @objc private func togglePanel() {
@@ -128,6 +132,32 @@ extension ClipApp {
     }
 }
 
+#if DEBUG
+extension ClipApp {
+    /// Debug builds only, for `scripts/capture-menu.sh`: `--appearance light|dark` fixes the look,
+    /// `--open-menu` opens the menu at launch, `--show-settings` and `--query <text>` set its state.
+    private func applyCaptureArguments() {
+        let arguments = CommandLine.arguments
+        func value(after flag: String) -> String? {
+            guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
+            return arguments[index + 1]
+        }
+        if let appearance = value(after: "--appearance") {
+            NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+        }
+        guard arguments.contains("--open-menu") else { return }
+        // The status item gets the window the menu anchors under some time after launch.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
+            // Launched in the background, the menu would lose the keyboard and close at once.
+            panel?.closesOnResignKey = false
+            togglePanel()
+            menu.showsSettings = arguments.contains("--show-settings")
+            if let query = value(after: "--query") { menu.query = query }
+        }
+    }
+}
+#endif
+
 /// The login item macOS keeps for Clip. Its state is read from `SMAppService`, never from a copy of our own.
 @MainActor
 @Observable
@@ -151,9 +181,13 @@ final class LaunchAtLogin {
 }
 
 /// A floating panel that takes the keyboard without activating Clip, so the app the user was in stays frontmost.
+/// The window is clear: SwiftUI draws the menu's ground and rounded shape (`panelSurface()`).
 final class Panel: NSPanel {
     var onClose: (() -> Void)?
-    /// The top edge in screen coordinates, set once shown. It can be negative on a display below the main one.
+    /// Off only while `scripts/capture-menu.sh` captures a copy of Clip launched in the background.
+    var closesOnResignKey = true
+    /// The window's top edge in screen coordinates, set once shown. It can be negative on a display below
+    /// the main one. The menu itself sits below it by the shadow's top margin.
     private var top: CGFloat?
 
     init(content: some View) {
@@ -171,31 +205,29 @@ final class Panel: NSPanel {
         animationBehavior = .none
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        // SwiftUI draws the shadow in the window's margins (`PanelMetrics`).
+        hasShadow = false
 
-        let background = NSVisualEffectView()
-        background.material = .popover
-        background.blendingMode = .behindWindow
-        background.state = .active
-        background.maskImage = Self.roundedMask(radius: 12)
-
+        // The hosting view is pinned inside a plain container, so the window takes
+        // the SwiftUI content's size through Auto Layout as it grows and shrinks.
+        let container = NSView()
         let host = NSHostingView(rootView: content)
         host.translatesAutoresizingMaskIntoConstraints = false
-        background.addSubview(host)
+        container.addSubview(host)
         NSLayoutConstraint.activate([
-            host.leadingAnchor.constraint(equalTo: background.leadingAnchor),
-            host.trailingAnchor.constraint(equalTo: background.trailingAnchor),
-            host.topAnchor.constraint(equalTo: background.topAnchor),
-            host.bottomAnchor.constraint(equalTo: background.bottomAnchor),
+            host.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            host.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            host.topAnchor.constraint(equalTo: container.topAnchor),
+            host.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
-        contentView = background
+        contentView = container
     }
 
     override var canBecomeKey: Bool { true }
 
     override func resignKey() {
         super.resignKey()
-        close()
+        if closesOnResignKey { close() }
     }
 
     override func close() {
@@ -216,22 +248,14 @@ final class Panel: NSPanel {
         contentView?.layoutSubtreeIfNeeded()
         let size = contentView?.fittingSize ?? frame.size
         let visible = screen.visibleFrame
-        let top = anchor.minY - 4
+        // The menu, not its window and shadow margins, lines up under the icon and stays on screen.
+        let margins = PanelMetrics.shadowInsets
+        let menuWidth = size.width - margins.leading - margins.trailing
+        let top = anchor.minY - 4 + margins.top
         self.top = top
-        let x = min(max(anchor.minX, visible.minX + 8), visible.maxX - size.width - 8)
-        super.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: false)
+        let menuX = min(max(anchor.minX, visible.minX + 8), visible.maxX - menuWidth - 8)
+        let frame = NSRect(x: menuX - margins.leading, y: top - size.height, width: size.width, height: size.height)
+        super.setFrame(frame, display: false)
         makeKeyAndOrderFront(nil)
-    }
-
-    private static func roundedMask(radius: CGFloat) -> NSImage {
-        let edge = radius * 2 + 1
-        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
-            return true
-        }
-        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
-        image.resizingMode = .stretch
-        return image
     }
 }

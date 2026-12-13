@@ -7,6 +7,9 @@
 // (~/Library/Application Support/<bundle identifier>/) to it.
 
 CLIP_BUNDLE_ID = com.example.Clip
+// The app's name. scripts/capture-menu.sh builds a copy under another name, so it
+// never clashes with the installed Clip.
+CLIP_PRODUCT_NAME = Clip
 DEVELOPMENT_TEAM =
 
 #include? "Local.xcconfig"
