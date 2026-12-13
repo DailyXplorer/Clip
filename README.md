@@ -5,7 +5,8 @@ Clipboard history in the macOS menu bar. Clip keeps the latest texts, images and
 ## Requirements
 
 - macOS 14 Sonoma or later.
-- Xcode, with your Apple Development certificate (team `YOUR_TEAM_ID`).
+- Xcode and an Apple Development certificate.
+- Your signing team and bundle identifier in `Config/Local.xcconfig`, which git ignores: copy `Config/Local.xcconfig.example` and fill it in. Keep the same bundle identifier from one install to the next, since macOS ties Clip's permissions and data folder to it.
 - XcodeGen: `brew install xcodegen`.
 
 ## Install or update
@@ -39,7 +40,7 @@ Each row shows the icon of the app the copy came from. A text that is only a col
 
 ## Data
 
-Everything lives in `~/Library/Application Support/com.example.Clip/`:
+Everything lives in `~/Library/Application Support/<bundle identifier>/`:
 
 - `history.json`: the list, with the texts and the file paths.
 - `data/`: images and other contents, one folder per item.
@@ -52,14 +53,14 @@ For a copied file, Clip keeps only its path. If the file is moved or deleted, pa
 ## Uninstall
 
 1. In the Clip menu, turn off "Launch at login", then click "Quit Clip" (power button, in the settings).
-2. Delete `/Applications/Clip.app` and the folder `~/Library/Application Support/com.example.Clip/`.
+2. Delete `/Applications/Clip.app` and the folder `~/Library/Application Support/<bundle identifier>/`.
 3. Remove Clip from System Settings > Privacy & Security > Accessibility.
 
 ## Development
 
 - `make app`: builds in Release into `build/`. The build fails on any warning.
 - `make test`: runs all tests. `make test ONLY=testName` runs a test from `HistoryTests`, `ONLY=Suite/testName` a test from another suite. Separate several tests with commas.
-- The Xcode project is generated from `project.yml` by XcodeGen on every `make`.
+- The Xcode project is generated from `project.yml` by XcodeGen on every `make`, and git ignores it. Run `make project` before opening `Clip.xcodeproj`.
 
 ## Licenses
 

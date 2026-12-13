@@ -57,7 +57,7 @@ final class History {
     /// False while an unreadable `history.json` is still in place: saving would overwrite it.
     private var savesIndex = true
     private let files = FileManager.default
-    private let log = Logger(subsystem: "com.example.Clip", category: "History")
+    private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Clip", category: "History")
 
     init(directory: URL, limit: Int) {
         self.directory = directory

@@ -13,7 +13,7 @@ final class ClipApp: NSObject, NSApplicationDelegate {
     private let launch = LaunchAtLogin()
     private var keyMonitor: Any?
     private let history = History(
-        directory: URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "com.example.Clip"),
+        directory: URL.applicationSupportDirectory.appending(path: Bundle.main.bundleIdentifier ?? "Clip"),
         limit: UserDefaults.standard.object(forKey: "limit") as? Int ?? 20
     )
     private lazy var menu = MenuState(history: history)

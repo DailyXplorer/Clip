@@ -1,0 +1,12 @@
+// Build settings shared by every configuration.
+//
+// The signing team and the bundle identifier are personal, so they stay out of
+// the repository: copy Local.xcconfig.example to Local.xcconfig (git ignores it)
+// and put yours there. Keep the bundle identifier once Clip is installed:
+// macOS ties the Accessibility permission, the login item and the data folder
+// (~/Library/Application Support/<bundle identifier>/) to it.
+
+CLIP_BUNDLE_ID = com.example.Clip
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

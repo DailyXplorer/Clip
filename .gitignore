@@ -1,3 +1,7 @@
 build/
 *.xcresult
 .DS_Store
+# Generated from project.yml by XcodeGen on every make.
+Clip.xcodeproj/
+# Personal signing team and bundle identifier, see Config/Clip.xcconfig.
+Config/Local.xcconfig
