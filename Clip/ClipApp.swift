@@ -1,4 +1,5 @@
 import AppKit
+import Astryx
 import Carbon.HIToolbox
 import ServiceManagement
 import SwiftUI
@@ -76,13 +77,18 @@ final class ClipApp: NSObject, NSApplicationDelegate {
         if panel.isVisible {
             panel.close()
         } else {
-            pasteboard.check()
-            permissions.refresh()
-            launch.refresh()
-            Thumbnails.keep(only: Set(history.items.map(\.id)))
-            menu.didOpen()
+            prepareMenu()
             panel.show(below: button)
         }
+    }
+
+    /// Brings what the menu shows up to date before it opens.
+    private func prepareMenu() {
+        pasteboard.check()
+        permissions.refresh()
+        launch.refresh()
+        Thumbnails.keep(only: Set(history.items.map(\.id)))
+        menu.didOpen()
     }
 }
 
@@ -137,7 +143,8 @@ extension ClipApp {
 #if DEBUG
 extension ClipApp {
     /// Debug builds only, for `scripts/capture-menu.sh`: `--appearance light|dark` fixes the look,
-    /// `--open-menu` opens the menu at launch, `--show-settings` and `--query <text>` set its state.
+    /// `--open-menu` opens the menu at launch, out of sight, `--show-settings` and `--query <text>`
+    /// set its state, `--status-item-frame <file>` writes where the menu bar icon is.
     private func applyCaptureArguments() {
         let arguments = CommandLine.arguments
         func value(after flag: String) -> String? {
@@ -161,14 +168,14 @@ extension ClipApp {
             }
         }
         guard arguments.contains("--open-menu") else { return }
-        // The status item gets the window the menu anchors under some time after launch.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
-            // Launched in the background, the menu would lose the keyboard and close at once.
-            panel?.closesOnResignKey = false
-            togglePanel()
-            menu.showsSettings = arguments.contains("--show-settings")
-            if let query = value(after: "--query") { menu.query = query }
-        }
+        // Nothing of the copy shows while the script runs: no menu bar icon, and the
+        // menu opens behind the desktop picture without taking the keyboard.
+        if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+        statusItem = nil
+        prepareMenu()
+        menu.showsSettings = arguments.contains("--show-settings")
+        if let query = value(after: "--query") { menu.query = query }
+        panel?.showHidden()
     }
 }
 #endif
@@ -196,16 +203,26 @@ final class LaunchAtLogin {
 }
 
 /// A floating panel that takes the keyboard without activating Clip, so the app the user was in stays frontmost.
-/// The window is clear: SwiftUI draws the menu's ground and rounded shape (`panelSurface()`).
+/// The window is clear and exactly the menu's size: SwiftUI draws the menu's ground and rounded shape
+/// (`panelSurface()`).
 final class Panel: NSPanel {
     var onClose: (() -> Void)?
-    /// Off only while `scripts/capture-menu.sh` captures a copy of Clip launched in the background.
-    var closesOnResignKey = true
-    /// The window's top edge in screen coordinates, set once shown. It can be negative on a display below
-    /// the main one. The menu itself sits below it by the shadow's top margin.
+    /// The top edge in screen coordinates, set once shown. It can be negative on a display below the main one.
     private var top: CGFloat?
+    /// The menu's shadow, in a child window behind the menu that lets every click through. The shadow
+    /// spreads well past the menu: in the menu's own window, those margins would catch the clicks meant
+    /// for the windows around it, and for the lower half of the menu bar icon, which the top margin covers.
+    private let shadowWindow: NSWindow
 
     init(content: some View) {
+        shadowWindow = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
+        shadowWindow.isOpaque = false
+        shadowWindow.backgroundColor = .clear
+        shadowWindow.hasShadow = false
+        shadowWindow.ignoresMouseEvents = true
+        shadowWindow.isReleasedWhenClosed = false
+        shadowWindow.animationBehavior = .none
+        shadowWindow.contentView = NSHostingView(rootView: PanelShadow().astryxTheme(AppTheme.astryx))
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 340, height: 100),
             styleMask: [.nonactivatingPanel, .fullSizeContentView],
@@ -220,8 +237,10 @@ final class Panel: NSPanel {
         animationBehavior = .none
         isOpaque = false
         backgroundColor = .clear
-        // SwiftUI draws the shadow in the window's margins (`PanelMetrics`).
+        // The shadow is `shadowWindow`'s.
         hasShadow = false
+        shadowWindow.level = level
+        shadowWindow.collectionBehavior = collectionBehavior
 
         // The hosting view is pinned inside a plain container, so the window takes
         // the SwiftUI content's size through Auto Layout as it grows and shrinks.
@@ -242,19 +261,32 @@ final class Panel: NSPanel {
 
     override func resignKey() {
         super.resignKey()
-        if closesOnResignKey { close() }
+        close()
     }
 
     override func close() {
+        removeChildWindow(shadowWindow)
+        shadowWindow.orderOut(nil)
         super.close()
         onClose?()
     }
 
-    /// Keeps the top edge under the menu bar icon while SwiftUI grows or shrinks the content.
+    /// Keeps the top edge under the menu bar icon while SwiftUI grows or shrinks the content,
+    /// and the shadow around the menu as it does.
     override func setFrame(_ frameRect: NSRect, display flag: Bool) {
         var frame = frameRect
         if let top { frame.origin.y = top - frame.height }
         super.setFrame(frame, display: flag)
+        let margins = PanelMetrics.shadowInsets
+        shadowWindow.setFrame(
+            NSRect(
+                x: frame.minX - margins.leading,
+                y: frame.minY - margins.bottom,
+                width: frame.width + margins.leading + margins.trailing,
+                height: frame.height + margins.top + margins.bottom
+            ),
+            display: flag
+        )
     }
 
     func show(below button: NSStatusBarButton) {
@@ -263,14 +295,32 @@ final class Panel: NSPanel {
         contentView?.layoutSubtreeIfNeeded()
         let size = contentView?.fittingSize ?? frame.size
         let visible = screen.visibleFrame
-        // The menu, not its window and shadow margins, lines up under the icon and stays on screen.
-        let margins = PanelMetrics.shadowInsets
-        let menuWidth = size.width - margins.leading - margins.trailing
-        let top = anchor.minY - 4 + margins.top
-        self.top = top
-        let menuX = min(max(anchor.minX, visible.minX + 8), visible.maxX - menuWidth - 8)
-        let frame = NSRect(x: menuX - margins.leading, y: top - size.height, width: size.width, height: size.height)
-        super.setFrame(frame, display: false)
+        top = anchor.minY - 4
+        let x = min(max(anchor.minX, visible.minX + 8), visible.maxX - size.width - 8)
+        setFrame(NSRect(x: x, y: 0, width: size.width, height: size.height), display: false)
         makeKeyAndOrderFront(nil)
+        // A child moves and orders with the menu, always just below it.
+        addChildWindow(shadowWindow, ordered: .below)
     }
 }
+
+#if DEBUG
+extension Panel {
+    /// For `scripts/capture-menu.sh`: the menu and its shadow on the main display but behind the
+    /// desktop picture, where nobody sees them and the script still captures the menu's window
+    /// (it cannot capture a window placed off every display). Ordered in without becoming key, so
+    /// it never takes the keyboard, and so never closes on losing it.
+    func showHidden() {
+        let behindDesktop = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+        level = behindDesktop
+        shadowWindow.level = behindDesktop
+        contentView?.layoutSubtreeIfNeeded()
+        let size = contentView?.fittingSize ?? frame.size
+        let visible = (NSScreen.screens.first ?? NSScreen.main)?.visibleFrame ?? .zero
+        top = visible.maxY - 40
+        setFrame(NSRect(x: visible.minX + 40, y: 0, width: size.width, height: size.height), display: true)
+        orderFrontRegardless()
+        addChildWindow(shadowWindow, ordered: .below)
+    }
+}
+#endif

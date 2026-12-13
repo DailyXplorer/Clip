@@ -111,19 +111,19 @@ struct Separator: View {
     }
 }
 
-/// The menu's window is larger than the menu by these margins, where SwiftUI
-/// draws the menu's shadow. macOS's own window shadow, traced from a clear
-/// window, lagged behind each resize and showed square corners under the
-/// rounded ones. Sized for Astryx's `high` shadow (24-point blur, 8 down).
+/// The shadow's window is larger than the menu by these margins (see `Panel`).
+/// macOS's own window shadow, traced from a clear window, lagged behind each
+/// resize and showed square corners under the rounded ones, so SwiftUI draws
+/// it. Sized for Astryx's `high` shadow (24-point blur, 8 down).
 enum PanelMetrics {
     static let shadowInsets = EdgeInsets(top: 16, leading: 28, bottom: 36, trailing: 28)
 }
 
 extension View {
-    /// The menu's ground, edge and shadow: the system's Liquid Glass from
-    /// macOS 26, the theme's popover color before, and the theme's `high`
-    /// shadow in the window's margins. The content is clipped to the same
-    /// shape, so a scrolled row never shows past the rounded corners.
+    /// The menu's ground and edge: the system's Liquid Glass from macOS 26, the
+    /// theme's popover color before. The content is clipped to the same shape,
+    /// so a scrolled row never shows past the rounded corners. The shadow is
+    /// `PanelShadow`, in a window of its own.
     func panelSurface() -> some View {
         modifier(PanelSurface())
     }
@@ -144,8 +144,6 @@ private struct PanelSurface: ViewModifier {
     func body(content: Self.Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: astryx.tokens.radius.container, style: .continuous)
         ground(content.clipShape(shape), in: shape)
-            .background { shadow(of: shape) }
-            .padding(PanelMetrics.shadowInsets)
     }
 
     @ViewBuilder
@@ -156,22 +154,33 @@ private struct PanelSurface: ViewModifier {
             // fixed per mode, loses contrast there. A veil of the popover color
             // keeps the glass within its mode's tones and still lets it show.
             // 0.7 is the value the sibling apps settled on across backdrops.
+            // Clipped after the glass: Liquid Glass draws a soft halo past its
+            // shape, which the menu's window, exactly the menu's size, cut off
+            // square at the corners. `PanelShadow` gives the elevation instead.
             content
                 .background(astryx.tokens.color.backgroundPopover.opacity(0.7), in: shape)
                 .glassEffect(.regular, in: shape)
+                .clipShape(shape)
         } else {
             content
                 .background(astryx.tokens.color.backgroundPopover, in: shape)
                 .overlay(shape.strokeBorder(astryx.tokens.color.border, lineWidth: astryx.tokens.size.borderWidth))
         }
     }
+}
 
-    /// The theme's drop shadow, outside the shape only, so the see-through
-    /// glass shows no shadow beneath it. Astryx draws its card shadows the same
-    /// way, in a helper its package keeps internal.
-    private func shadow(of shape: RoundedRectangle) -> some View {
+/// The menu's drop shadow, the theme's `high` elevation, for a window that is
+/// larger than the menu by `PanelMetrics.shadowInsets` and sits behind it. It is
+/// drawn outside the menu's shape only, so the see-through glass shows no shadow
+/// beneath it. Astryx draws its card shadows the same way, in a helper its
+/// package keeps internal.
+struct PanelShadow: View {
+    @Environment(\.astryx) private var astryx
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: astryx.tokens.radius.container, style: .continuous)
         let layers = astryx.tokens.shadow.high.filter { !$0.isInset }
-        return ZStack {
+        ZStack {
             ForEach(Array(layers.enumerated()), id: \.offset) { _, layer in
                 // A CSS blur is twice SwiftUI's shadow radius.
                 shape.fill(.black).shadow(color: layer.color, radius: layer.blur / 2, x: layer.x, y: layer.y)
@@ -183,5 +192,6 @@ private struct PanelSurface: ViewModifier {
                 .overlay(shape.fill(.black).blendMode(.destinationOut))
                 .compositingGroup()
         }
+        .padding(PanelMetrics.shadowInsets)
     }
 }

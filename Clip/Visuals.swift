@@ -6,9 +6,22 @@ import SwiftUI
 @MainActor
 enum Thumbnails {
     private static var cache: [UUID: NSImage] = [:]
+    /// Images that would not decode. Remembered so the row keeps one height while the menu is open
+    /// (`Item.rowHeight(in:)`) and the file is not read again on every render; retried on the next opening.
+    private static var missing: Set<UUID> = []
 
     static func image(for item: Item, in history: History) -> NSImage? {
         if let image = cache[item.id] { return image }
+        guard !missing.contains(item.id) else { return nil }
+        guard let image = decode(item, in: history) else {
+            missing.insert(item.id)
+            return nil
+        }
+        cache[item.id] = image
+        return image
+    }
+
+    private static func decode(_ item: Item, in history: History) -> NSImage? {
         guard case .data(let type, _) = item.content, let url = history.imageFile(of: item),
               let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceTypeIdentifierHint: type] as CFDictionary)
         else { return nil }
@@ -18,13 +31,14 @@ enum Thumbnails {
             kCGImageSourceThumbnailMaxPixelSize: 440,
         ]
         guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        let image = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width / 2, height: cgImage.height / 2))
-        cache[item.id] = image
-        return image
+        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width / 2, height: cgImage.height / 2))
     }
 
+    /// Called on each opening and after deletions: drops the previews of items gone, and forgets the
+    /// failures so they get one more try.
     static func keep(only ids: Set<UUID>) {
         cache = cache.filter { ids.contains($0.key) }
+        missing = []
     }
 }
 

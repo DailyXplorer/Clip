@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 
 @MainActor @Suite struct MenuStateTests {
@@ -8,7 +8,16 @@ import Testing
         return (History(directory: dir, limit: 100), dir)
     }
 
-    private let image: Capture = .data([[Representation(type: "public.png", data: Data([1]))]])
+    /// A real PNG: an image row is tall only when its preview decodes.
+    private let image: Capture = .data([[Representation(type: "public.png", data: Self.png)]])
+
+    private static let png: Data = {
+        let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        )!
+        return bitmap.representation(using: .png, properties: [:])!
+    }()
 
     @Test func hoveredIsTheRowUnderThePointer() throws {
         let (history, dir) = makeHistory()
@@ -35,6 +44,24 @@ import Testing
         menu.pointer = 122
         #expect(menu.hovered == nil)
         menu.pointer = nil
+        #expect(menu.hovered == nil)
+    }
+
+    @Test func anImageWithoutPreviewTakesATextRow() throws {
+        let (history, dir) = makeHistory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        history.add(.data([[Representation(type: "public.png", data: Data([1]))]]), sourceApp: nil)
+        history.add(.text("a"), sourceApp: nil)
+        let ids = history.items.map(\.id)
+        let menu = MenuState(history: history)
+        menu.viewport = 0..<128
+
+        // 6 pt of padding, then two rows of 30 pt: the bytes are no image.
+        menu.pointer = 35
+        #expect(menu.hovered == ids[0])
+        menu.pointer = 36
+        #expect(menu.hovered == ids[1])
+        menu.pointer = 66
         #expect(menu.hovered == nil)
     }
 

@@ -84,7 +84,7 @@ Each part comes from a script, so it can be rebuilt or updated the same way:
 scripts/capture-menu.sh
 ```
 
-This builds a Debug copy of Clip under its own name and bundle identifier, with sample history, opens its menu in light and dark mode, and captures the list, the search and the settings into `build/capture/png`, plus the icon in the menu bar (`menubar.png`), which follows the menu bar's appearance rather than the app's. The installed Clip and its history are not touched. The copy has no permissions, so its menu also shows the permission banner. The glass takes its tone from what is behind it: check the captures on a light and a dark desktop. The terminal needs the Screen Recording permission.
+This builds a Debug copy of Clip under its own name and bundle identifier, with sample history, opens its menu in light and dark mode, and captures the list, the search and the settings into `build/capture/png`. The installed Clip and its history are not touched. The copy has no permissions, so its menu also shows the permission banner. Nothing shows on screen: the copy has no menu bar icon and opens its menu behind the desktop picture, without taking the keyboard, so you can keep working while it runs. The glass is captured over nothing behind it; on screen it takes its tone from what is behind the menu. `MENU_BAR=1 scripts/capture-menu.sh` also captures the icon in the menu bar (`menubar.png`), which follows the menu bar's appearance rather than the app's; the copy's icon then shows in the menu bar for a few seconds. The terminal needs the Screen Recording permission.
 
 ## Development
 

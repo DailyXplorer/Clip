@@ -81,7 +81,8 @@ enum AppFonts {
         }
         // Astryx falls back to the system font without a word when a family is
         // missing, so say it here: the fallback is otherwise easy to miss.
-        for family in [displayFamily, textFamily] where NSFont(name: family, size: 12) == nil {
+        // Checked by family: `NSFont(name:)` takes a face's name, not its family's.
+        for family in [displayFamily, textFamily] where NSFontManager.shared.availableMembers(ofFontFamily: family) == nil {
             NSLog("Clip: font family \"%@\" is missing from the app bundle; text falls back to the system font", family)
         }
     }

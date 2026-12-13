@@ -118,7 +118,7 @@ private struct PopupContent: View {
     private var list: some View {
         let items = menu.visibleItems
         let hovered = menu.hovered
-        let height = items.reduce(MenuState.listPadding * 2) { $0 + $1.rowHeight }
+        let height = items.reduce(MenuState.listPadding * 2) { $0 + $1.rowHeight(in: history) }
         return ScrollView {
             VStack(spacing: 0) {
                 ForEach(items) { item in
@@ -246,8 +246,12 @@ struct ItemRow: View {
     let item: Item
     let history: History
     let hovered: Bool
+    @Environment(\.astryx) private var astryx
 
     var body: some View {
+        // A blank copy's label is empty and its placeholder goes in the leading
+        // slot: Astryx draws the label in the primary color only, where the
+        // placeholder would read like a copy of the word itself.
         Astryx.Item(
             label,
             density: .compact,
@@ -258,20 +262,25 @@ struct ItemRow: View {
         )
         // File names keep their extension in view.
         .truncationMode(isFiles ? .middle : .tail)
-        .frame(height: item.rowHeight)
+        .frame(height: item.rowHeight(in: history))
         .contentShape(Rectangle())
     }
 
     private var label: String {
         switch item.content {
         case .text(let text):
-            let line = Self.oneLine(text)
-            return line.isEmpty ? "Spaces" : line
+            return Self.oneLine(text)
         case .files(let urls):
             return urls.map(\.lastPathComponent).joined(separator: ", ")
         case .data(let type, _):
             return UTType(type)?.localizedDescription ?? type
         }
+    }
+
+    /// A text of spaces and line breaks only, which has nothing to show.
+    private var isBlank: Bool {
+        if case .text(let text) = item.content { return Self.oneLine(text).isEmpty }
+        return false
     }
 
     private var isFiles: Bool {
@@ -285,6 +294,11 @@ struct ItemRow: View {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             if let color = HexColor(trimmed) {
                 Swatch(color: color)
+            } else if isBlank {
+                HStack(spacing: astryx.tokens.space.s2) {
+                    Icon(.text, color: .secondary, size: .sm)
+                    Text("Spaces", color: .secondary)
+                }
             } else {
                 Icon(Self.isLink(trimmed) ? .link : .text, color: .secondary, size: .sm)
             }
