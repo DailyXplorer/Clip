@@ -11,6 +11,10 @@ enum AppTheme {
     /// sibling apps built on the same theme.
     static let scale: CGFloat = 0.9
 
+    /// The logo's menu bar drawing, a template image written by
+    /// scripts/build-app-icon.swift from the same geometry as the app icon.
+    static let menuBarIcon = "clip-menubar"
+
     static let astryx: Astryx.Theme = {
         var theme = Astryx.Theme.default
         theme.icons = PhosphorIcons.themeIcons

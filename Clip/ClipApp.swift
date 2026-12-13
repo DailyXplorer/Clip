@@ -53,7 +53,9 @@ final class ClipApp: NSObject, NSApplicationDelegate {
         pasteboard.start()
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let image = NSImage(named: PhosphorIcons.Asset.clipboard) {
+        // A template: macOS tints it for a light or dark menu bar. The drawing
+        // is laid out on whole points at 18 pt, so the size must stay 18.
+        if let image = NSImage(named: AppTheme.menuBarIcon) {
             image.size = NSSize(width: 18, height: 18)
             image.isTemplate = true
             item.button?.image = image
@@ -144,6 +146,19 @@ extension ClipApp {
         }
         if let appearance = value(after: "--appearance") {
             NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+        }
+        if let path = value(after: "--status-item-frame") {
+            // Where the menu bar icon is, for scripts/capture-menu.sh. Its window
+            // is not listed under Clip's process, so the script cannot find it
+            // itself. In screencapture's points, origin at the top left of the
+            // main screen.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
+                guard let frame = statusItem?.button?.window?.frame,
+                      let screenHeight = NSScreen.screens.first?.frame.height else { return }
+                let rect = [frame.minX, screenHeight - frame.maxY, frame.width, frame.height]
+                    .map { String(Int($0.rounded())) }.joined(separator: ",")
+                try? rect.write(toFile: path, atomically: true, encoding: .utf8)
+            }
         }
         guard arguments.contains("--open-menu") else { return }
         // The status item gets the window the menu anchors under some time after launch.

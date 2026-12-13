@@ -62,6 +62,7 @@ The look is fixed: no setting changes it. It follows the system's light or dark 
 
 - **Components**: Astryx, Meta's design system, through its SwiftUI package in `Vendor/AstryxApple` with its default theme. The Apple package does not ship `IconButton`, `Switch` or `Divider` yet: their equivalents are in `Clip/Theme/Components.swift` and read only the theme's tokens.
 - **Typography**: Libre Franklin for titles, Hubot Sans at width 108 for everything else. The theme carries both families, so every Astryx component uses them.
+- **Logo**: "Pile", three copies stacked, the newest in front in the accent blue and the older ones fading behind it, the way the history keeps them. The app icon puts it on the dark plate of the sibling apps. In the menu bar it is a single-color template that macOS tints for a light or dark menu bar, drawn on whole points at 18 pt so it stays sharp on 1x screens too.
 - **Icons**: Phosphor Icons, including the icons Astryx components draw themselves. The theme maps each Astryx icon name to a Phosphor drawing.
 - **Surface**: Liquid Glass from macOS 26 under a 70 % veil of the popover color, which keeps the text readable whatever is behind the menu. Before macOS 26, the popover color alone. The shadow is Astryx's `high` elevation.
 - **Size**: the tokens are scaled to 90 % (`AppTheme.scale`), which keeps the menu as dense as before and matches the sibling apps on the same theme.
@@ -74,6 +75,7 @@ Each part comes from a script, so it can be rebuilt or updated the same way:
 
 - `scripts/vendor-astryx.sh` copies Astryx at the commit it pins. The Apple package is experimental upstream, so the copy is vendored rather than a dependency.
 - `scripts/build-fonts.py` builds the font files in `Clip/Fonts` from the variable fonts in `FontSources` (needs `fonttools`). Astryx loads a font by family name and cannot set a variable axis, and Hubot Sans opens condensed and extra light by default, so the script makes static weights at the right width and widens the word space. Hubot Sans reserves the name "Hubot": a modified version must carry another name, so the families are called `Clip Display` and `Clip Text`.
+- `scripts/build-app-icon.swift` draws the logo from one geometry into both the app icon (`AppIcon.appiconset`, each size drawn from vectors) and the menu bar icon (`clip-menubar.imageset`, an SVG template). `--preview <file.png>` also writes a sheet with both, at real size and zoomed, on light and dark grounds.
 - `scripts/sync-phosphor-icons.py` holds the list of icons. It downloads the Phosphor SVGs (pinned version) into `Clip/Assets.xcassets` and generates `Clip/Theme/PhosphorIcons.swift`. To add an icon, add it to the list and run the script again.
 
 ### Check the design
@@ -82,7 +84,7 @@ Each part comes from a script, so it can be rebuilt or updated the same way:
 scripts/capture-menu.sh
 ```
 
-This builds a Debug copy of Clip under its own name and bundle identifier, with sample history, opens its menu in light and dark mode, and captures the list, the search and the settings into `build/capture/png`. The installed Clip and its history are not touched. The copy has no permissions, so its menu also shows the permission banner. The glass takes its tone from what is behind it: check the captures on a light and a dark desktop. The terminal needs the Screen Recording permission.
+This builds a Debug copy of Clip under its own name and bundle identifier, with sample history, opens its menu in light and dark mode, and captures the list, the search and the settings into `build/capture/png`, plus the icon in the menu bar (`menubar.png`), which follows the menu bar's appearance rather than the app's. The installed Clip and its history are not touched. The copy has no permissions, so its menu also shows the permission banner. The glass takes its tone from what is behind it: check the captures on a light and a dark desktop. The terminal needs the Screen Recording permission.
 
 ## Development
 

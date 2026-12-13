@@ -1,6 +1,7 @@
 #!/bin/sh
 # Captures the real menu, Liquid Glass included, in light and dark mode: the
-# list, the search field and the settings. It builds a Debug copy of Clip under
+# list, the search field and the settings. Also captures the icon in the menu
+# bar, which follows the menu bar's own appearance, not the app's. It builds a Debug copy of Clip under
 # its own bundle id and name, with sample history, so the installed Clip and
 # its history are never touched. The copy has no permissions, so its menu
 # also shows both permission banners.
@@ -76,7 +77,7 @@ window_id() {
 import CoreGraphics
 let pid = Int(CommandLine.arguments[1]) ?? -1
 let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-// The menu, not the status item: only the menu is taller than the menu bar.
+// Only the menu is taller than the menu bar.
 let menu = windows.first {
   ($0[kCGWindowOwnerPID as String] as? Int) == pid
     && (($0[kCGWindowBounds as String] as? [String: Double])?["Height"] ?? 0) > 60
@@ -104,4 +105,13 @@ for mode in light dark; do
     sleep 0.5
   done
 done
+
+# The menu bar icon: the copy writes where it is, and the capture takes that
+# rectangle of the screen, menu bar included.
+FRAME="$DERIVED/status-item-frame.txt"
+rm -f "$FRAME"
+open -g -n "$APP" --args --status-item-frame "$FRAME"
+sleep 3
+if [ ! -s "$FRAME" ]; then echo "No menu bar icon"; exit 1; fi
+screencapture -x -R "$(cat "$FRAME")" "$OUT/menubar.png"
 echo "Captures in $OUT"
