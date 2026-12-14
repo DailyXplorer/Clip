@@ -50,6 +50,8 @@ This folder is excluded from Time Machine backups made since Clip started settin
 
 For a copied file, Clip keeps only its path. If the file is moved or deleted, pasting it gives nothing. Clip sends nothing over the network and writes no copied content to the logs.
 
+Clip skips a copy the source app marks as concealed, transient or auto-generated ([nspasteboard.org](http://nspasteboard.org) conventions): password managers that follow them mark passwords this way, so those never reach the history. A password copied from an app that adds no marker is kept like any other text: delete it with ⌘⌫.
+
 ## Uninstall
 
 1. In the Clip menu, turn off "Launch at login", then click "Quit Clip" (power button, in the settings).
@@ -94,4 +96,4 @@ This builds a Debug copy of Clip under its own name and bundle identifier, with 
 
 ## Licenses
 
-[Astryx](https://github.com/meta/astryx) (MIT, in `Vendor/AstryxApple/LICENSE`), [Phosphor](https://phosphoricons.com) icons (MIT), and the [Libre Franklin](https://github.com/googlefonts/Libre-Franklin) and [Hubot Sans](https://github.com/github/hubot-sans) fonts (SIL OFL 1.1). The license texts are in `Licenses/`.
+Clip is released under the MIT license, in `LICENSE`. It includes [Astryx](https://github.com/meta/astryx) (MIT, in `Vendor/AstryxApple/LICENSE`), [Phosphor](https://phosphoricons.com) icons (MIT), and the [Libre Franklin](https://github.com/googlefonts/Libre-Franklin) and [Hubot Sans](https://github.com/github/hubot-sans) fonts (SIL OFL 1.1). The license texts are in `Licenses/`.
