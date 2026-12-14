@@ -5,7 +5,7 @@ import Testing
 
     @Test func resolvesAnInstalledAppAndNothingElse() {
         #expect(AppIcons.icon(for: "com.apple.finder") != nil)
-        #expect(AppIcons.icon(for: "com.example.ClipTests.absent") == nil)
+        #expect(AppIcons.icon(for: "invalid.example.absent") == nil)
         #expect(AppIcons.icon(for: "") == nil)
         #expect(AppIcons.icon(for: nil) == nil)
     }

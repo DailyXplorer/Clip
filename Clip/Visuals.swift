@@ -1,61 +1,27 @@
 import AppKit
-import CoreText
 import ImageIO
 import SwiftUI
-
-/// The Phosphor Regular icons bundled in Assets.xcassets. Every interface icon goes through this list.
-enum Phosphor: String {
-    case clipboard
-    case magnifyingGlass = "magnifying-glass"
-    case gearSix = "gear-six"
-    case trash
-    case power
-    case warningCircle = "warning-circle"
-    case file
-    case appWindow = "app-window"
-    case cube
-    case image
-    case minus
-    case plus
-
-    var nsImage: NSImage? { NSImage(named: rawValue) }
-}
-
-/// Decorative: VoiceOver would read the asset name. A button showing only an icon gets its own label.
-struct Icon: View {
-    let name: Phosphor
-    var size: CGFloat = 14
-
-    var body: some View {
-        Image(decorative: name.rawValue)
-            .resizable()
-            .renderingMode(.template)
-            .interpolation(.high)
-            .frame(width: size, height: size)
-    }
-}
-
-enum DMSans {
-    /// Registers the bundled variable font for this process only, so it never depends on a system install.
-    static func register() {
-        guard let url = Bundle.main.url(forResource: "DMSans", withExtension: "ttf") else { return }
-        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
-    }
-}
-
-extension Font {
-    static func dmSans(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .custom("DM Sans", size: size).weight(weight)
-    }
-}
 
 /// Downsampled previews of image items, decoded from disk on first display and kept in memory only.
 @MainActor
 enum Thumbnails {
     private static var cache: [UUID: NSImage] = [:]
+    /// Images that would not decode. Remembered so the row keeps one height while the menu is open
+    /// (`Item.rowHeight(in:)`) and the file is not read again on every render; retried on the next opening.
+    private static var missing: Set<UUID> = []
 
     static func image(for item: Item, in history: History) -> NSImage? {
         if let image = cache[item.id] { return image }
+        guard !missing.contains(item.id) else { return nil }
+        guard let image = decode(item, in: history) else {
+            missing.insert(item.id)
+            return nil
+        }
+        cache[item.id] = image
+        return image
+    }
+
+    private static func decode(_ item: Item, in history: History) -> NSImage? {
         guard case .data(let type, _) = item.content, let url = history.imageFile(of: item),
               let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceTypeIdentifierHint: type] as CFDictionary)
         else { return nil }
@@ -65,13 +31,14 @@ enum Thumbnails {
             kCGImageSourceThumbnailMaxPixelSize: 440,
         ]
         guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        let image = NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width / 2, height: cgImage.height / 2))
-        cache[item.id] = image
-        return image
+        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width / 2, height: cgImage.height / 2))
     }
 
+    /// Called on each opening and after deletions: drops the previews of items gone, and forgets the
+    /// failures so they get one more try.
     static func keep(only ids: Set<UUID>) {
         cache = cache.filter { ids.contains($0.key) }
+        missing = []
     }
 }
 

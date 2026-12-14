@@ -51,7 +51,7 @@ final class MenuState {
         var distance = pointer - listTop - Self.listPadding
         guard distance >= 0 else { return nil }
         for item in visibleItems {
-            distance -= item.rowHeight
+            distance -= item.rowHeight(in: history)
             if distance < 0 { return item.id }
         }
         return nil
@@ -89,9 +89,13 @@ final class MenuState {
 }
 
 extension Item {
-    /// Images show a thumbnail, every other item one line of text.
-    var rowHeight: CGFloat {
-        if case .data(let type, _) = content, History.isImage(type) { return 56 }
+    /// Images show a thumbnail, every other item one line of text. An image whose
+    /// preview does not decode shows an icon and one line, so it gets a text row.
+    /// The list and the hover maths both read this, so they agree on every row.
+    @MainActor func rowHeight(in history: History) -> CGFloat {
+        if case .data(let type, _) = content, History.isImage(type), Thumbnails.image(for: self, in: history) != nil {
+            return 56
+        }
         return 30
     }
 }
